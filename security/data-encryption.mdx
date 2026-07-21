@@ -105,7 +105,7 @@ All connector credentials — including API keys, OAuth 2.0 access and refresh t
 - All secrets are encrypted with AES-256 before being written to the vault
 - Secret values are **never written to application logs**, error messages, or event payloads
 - Secret values are **never returned in API responses** — the API returns a masked representation of the credential, not the plaintext value
-- Access to vault contents requires both a valid application session and an internal service-to-service token; neither alone is sufficient
+- The vault enforces strict access controls; credentials are only accessible to the platform services that require them to execute connector operations
 - The vault maintains a separate audit trail of every read and write operation
 
 ### Masked Credential API Response

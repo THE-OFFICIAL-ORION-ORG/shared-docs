@@ -1,5 +1,5 @@
 ---
-title: "Troubleshooting Common Integration Issues"
+title: "Troubleshooting Common Workday, Jira, and Fidelity Issues"
 sidebarTitle: "Troubleshooting"
 description: "Diagnose and resolve common Workday, Jira, and Fidelity integration issues, including connection errors, sync failures, and platform-level problems."
 ---
@@ -72,11 +72,11 @@ If you cannot load the Admin Console, the issue is almost always one of the foll
         </Step>
         <Step title="Construct the Correct API Endpoint">
           For REST API integrations, the base URL should be:
-          ```
+          ```text
           https://<subdomain>.workday.com/<tenant>/v1/
           ```
           For SOAP (WWS), the endpoint is:
-          ```
+          ```text
           https://<subdomain>.workday.com/ccx/service/<tenant>/<service>/<version>
           ```
         </Step>
@@ -153,13 +153,13 @@ If you cannot load the Admin Console, the issue is almost always one of the foll
 
       **Cause**
 
-      Pending jobs are usually caused by: a deadlocked sync worker (rare, typically self-resolving), a job queue backlog during high-traffic periods, or a job that acquired a lock on a shared resource and encountered an infrastructure interruption before releasing it.
+      Pending jobs are usually caused by a job queue backlog during high-traffic periods, a platform infrastructure event that interrupted a running job before it could complete, or a processing delay that will self-resolve once the platform recovers.
 
       **Resolution**
 
       <Steps>
         <Step title="Check the Platform Status Page">
-          Confirm there is no active incident affecting sync workers. If a worker-pool incident is open, your job will resume automatically once the incident resolves.
+          Confirm there is no active incident affecting sync processing. If a sync-related incident is listed on the status page, your job will resume automatically once the incident resolves.
         </Step>
         <Step title="Cancel and Requeue the Job">
           If no incident is active and the job has been pending for more than 20 minutes, navigate to **Sync Jobs → [Job Name] → Cancel**, then click **Run Now** to requeue it. The platform releases any held locks on cancellation.
@@ -394,21 +394,37 @@ If you cannot load the Admin Console, the issue is almost always one of the foll
 
 ---
 
+## Using the API for Diagnostics
+
+The platform's public API gives you programmatic access to sync status, logs, and audit events — useful for building automated alerting, dashboards, or runbook integrations.
+
+- **Sync Status and Logs API** — Query the status of any sync job and retrieve per-record error details. Use `GET /api/v1/integrations/{integrationId}/sync-jobs` to list recent jobs and `GET /api/v1/integrations/{integrationId}/sync-jobs/{jobId}/logs` to retrieve the error log for a specific job, including `error_code`, `error_message`, and the affected record identifiers.
+
+- **Audit Log Export API** — Export a time-bounded audit trail of all platform actions — configuration changes, credential updates, manual sync triggers — using `GET /api/v1/audit-logs`. Filtered exports by `actor`, `action_type`, or `integration_id` help narrow down which change preceded an issue.
+
+- **Webhook Event Subscriptions** — Subscribe to `sync.job.failed` and `sync.job.completed` webhook events under **Settings → Webhooks** to receive real-time notifications when a sync job enters an error state, enabling faster incident response without polling.
+
+<Tip>
+  When using the API to diagnose issues, filter sync job logs by `status=FAILED` and sort by `created_at` descending to surface the most recent failures first. The `error_code` field in each log entry maps directly to the codes documented in the [Error Reference](/support/error-reference).
+</Tip>
+
+---
+
 ## Collecting Diagnostic Information for Support
 
 If you cannot resolve an issue using this guide, collect the following information before opening a support ticket. Providing this data upfront eliminates the most common back-and-forth delays.
 
 <CardGroup cols={2}>
-  <Card title="Sync Job ID" icon="fingerprint">
+  <Card title="Sync Job ID" icon="fingerprint" href="/support/error-reference">
     Found in **Sync Jobs → [Job Name] → Details**. The job ID is a UUID in the format `sync_01HXY...`. Include this in every ticket — it allows support to pull the full execution trace.
   </Card>
-  <Card title="Error Code & Message" icon="triangle-exclamation">
+  <Card title="Error Code & Message" icon="triangle-exclamation" href="/support/error-reference">
     Copy the exact error code (e.g., `SYNC_FIELD_MAPPING_ERROR`) and the full error message text from the sync log. Truncated messages prevent accurate diagnosis.
   </Card>
-  <Card title="Timestamp (with Timezone)" icon="clock">
+  <Card title="Timestamp (with Timezone)" icon="clock" href="/support/troubleshooting">
     Record the UTC timestamp of the failure, or specify your local timezone if you are reading local times from the UI. Include the timestamp of the first failure, not just the most recent one.
   </Card>
-  <Card title="Integration Name & Environment" icon="plug">
+  <Card title="Integration Name & Environment" icon="plug" href="/architecture/overview">
     Specify the exact integration name as it appears in the Admin Console, and whether you are operating in **Production**, **Staging**, or **Sandbox**. Issues in different environments have separate log streams.
   </Card>
 </CardGroup>

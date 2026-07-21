@@ -127,7 +127,23 @@ This page collects the questions most commonly asked by administrators, security
 <Accordion title="Is my data encrypted in transit and at rest?">
   Yes. All data transmitted between the platform and external systems is encrypted in transit using **TLS 1.2 or TLS 1.3** — older protocol versions are not accepted. Data at rest, including sync logs, cached records, and stored credentials, is encrypted using **AES-256**.
 
-  Credentials (API tokens, OAuth secrets, passwords) are stored in an isolated secrets vault separate from application data, encrypted with envelope encryption and a hardware-backed key management service (KMS). Credentials are never written to sync logs or included in diagnostic bundles — log output automatically masks credential fields.
+  Credentials (API tokens, OAuth secrets, passwords) are stored in an isolated secrets vault separate from application data, protected by industry-standard key management practices. Credentials are never written to sync logs or included in diagnostic bundles — log output automatically masks credential fields.
+</Accordion>
+
+<Accordion title="Does the platform provide an API for programmatic access?">
+  Yes. The platform exposes a public REST API that lets you manage integrations, query sync status, retrieve logs, and export audit data without using the Admin Console. Key capabilities include:
+
+  - **Integration configuration** — Create, update, and delete integration configurations programmatically using the Integration configuration endpoints.
+  - **Field mapping** — Read and write field mapping rules via the Field mapping API, useful for managing mappings as code or deploying configuration across environments.
+  - **Sync status and logs** — Query real-time sync job status and retrieve per-record error logs using the Sync status and logs API.
+  - **Audit log export** — Export timestamped audit events for compliance reporting using the Audit log export endpoint.
+  - **Webhook subscriptions** — Register and manage webhook event subscriptions to receive real-time notifications for sync completions, failures, and configuration changes.
+
+  To authenticate with the platform API, generate an API token under **Settings → API → API Tokens**. Include the token in the `Authorization: Bearer <token>` header on every request. Tokens are scoped to your account and can be restricted to specific permission levels (read-only vs. read-write). Rotate tokens at any time from the same settings page without disrupting active integrations.
+
+  <Note>
+    Full API reference documentation, including request/response schemas and example calls, is available in the platform's API Reference section. For Enterprise accounts, dedicated API rate limits are available — contact your Customer Success Manager to discuss higher limits.
+  </Note>
 </Accordion>
 
 <Accordion title="How do I rotate API credentials without breaking active integrations?">

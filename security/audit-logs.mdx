@@ -10,20 +10,12 @@ The audit log is the authoritative, tamper-evident record of everything that hap
 
 The audit log records events across four categories. Every event, regardless of whether it succeeded or failed, generates a log entry.
 
-<CardGroup cols={2}>
-  <Card title="User Actions" icon="user">
-    Login attempts, logouts, MFA enrollment, password changes, role changes, and any Admin Console action taken by a human user.
-  </Card>
-  <Card title="Integration Events" icon="arrows-rotate">
-    Integration syncs (manual and scheduled), sync completions, sync failures, connector test runs, and manual data refresh requests.
-  </Card>
-  <Card title="Configuration Changes" icon="gear">
-    Integration creation, editing, and deletion; connector credential updates; IP allowlist changes; MFA policy changes; encryption key rotations; BYOK configuration changes.
-  </Card>
-  <Card title="Authentication Events" icon="key">
-    API token creation, rotation, and revocation; OAuth authorization grants and revocations; service account logins; failed authentication attempts.
-  </Card>
-</CardGroup>
+| Category | What Is Recorded |
+|---|---|
+| **User Actions** | Login attempts, logouts, MFA enrollment, password changes, role changes, and any Admin Console action taken by a human user. |
+| **Integration Events** | Integration syncs (manual and scheduled), sync completions, sync failures, connector test runs, and manual data refresh requests. |
+| **Configuration Changes** | Integration creation, editing, and deletion; connector credential updates; IP allowlist changes; MFA policy changes; encryption key rotations; BYOK configuration changes. |
+| **Authentication Events** | API token creation, rotation, and revocation; OAuth authorization grants and revocations; service account logins; failed authentication attempts. |
 
 ## Audit Log Retention
 
@@ -225,7 +217,7 @@ For real-time security monitoring, you can configure the platform to stream audi
 
     **Configuration steps:**
 
-    1. In your AWS account, create an IAM role with a trust policy that allows the platform's AWS account (`arn:aws:iam::123456789012:root`) to assume it. Attach a policy granting `logs:CreateLogStream` and `logs:PutLogEvents` on your target log group ARN.
+    1. In your AWS account, create an IAM role that trusts the platform's AWS service principal (the exact principal ARN is shown in the Admin Console under **Settings → Security → SIEM Streaming**). Attach a policy granting `logs:CreateLogStream` and `logs:PutLogEvents` on your target log group ARN.
     2. In the Admin Console, navigate to **Settings → Security → SIEM Streaming**.
     3. Click **Add Destination** and select **AWS CloudWatch**.
     4. Enter your log group ARN and the IAM role ARN from step 1.

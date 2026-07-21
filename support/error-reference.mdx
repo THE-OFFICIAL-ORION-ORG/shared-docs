@@ -30,7 +30,7 @@ Every error surfaced by the platform — whether in the Admin Console, a sync lo
 
   | Error Code | HTTP Status | Description | Recommended Action |
   |---|---|---|---|
-  | `INT_CONNECTION_FAILED` | 502 | The platform could not establish a TCP/HTTPS connection to the external system's host. The host may be unreachable, the URL may be incorrect, or a firewall is blocking the connection. | Verify the endpoint URL in the integration settings. Confirm that your network or the external system's network allows inbound/outbound HTTPS on port 443 from the platform's published IP ranges. Check the system status page for the external service. |
+  | `INT_CONNECTION_FAILED` | 502 | The platform could not connect to the external system's host. The host may be unreachable, the endpoint URL may be incorrect, or a firewall is blocking outbound HTTPS traffic from the platform. | Verify the endpoint URL in the integration settings. Confirm that your network and the external system's network allow HTTPS on port 443 from the platform's published IP ranges. Check the external service's status page for any active outages. |
   | `INT_INVALID_CREDENTIALS` | 401 | The credential format is structurally invalid — for example, a blank token, a credential that belongs to a different connector type, or a non-base64 encoded value where base64 is required. This is distinct from `AUTH_INVALID_TOKEN`, which indicates a well-formed but revoked credential. | Inspect the credential stored in **Integrations → [Integration] → Credentials** for whitespace, line breaks, or truncation that may have been introduced when pasting the value. Re-enter the credential manually. |
   | `INT_TIMEOUT` | 504 | The external system accepted the connection but did not return a response within the connector's configured timeout window (default: 30 seconds for REST; 60 seconds for batch SOAP). | Check whether the external system is under heavy load or experiencing degraded performance. For large data exports, consider splitting the sync scope into smaller date ranges. Increase the timeout under **Integrations → [Integration] → Advanced → Request Timeout** if the operation is inherently long-running. |
   | `INT_RATE_LIMITED` | 429 | The external system has rejected the request because the platform has exceeded the API rate limit for the configured credential. The response includes a `Retry-After` header that the platform honors automatically. | The platform will back off and retry automatically. If rate limiting is persistent, reduce sync frequency under **Integrations → Schedule**, or request a higher rate limit tier from the external system's vendor. |
@@ -46,7 +46,7 @@ Every error surfaced by the platform — whether in the Admin Console, a sync lo
   | `SYNC_VALIDATION_FAILED` | N/A | The target system rejected a record because it failed a business rule or schema validation check enforced by the external system — not the platform. The external system returned a structured validation error that the platform surfaced as this code. | Inspect the `error.detail` array in the sync log for the specific validation rule that failed. Correct the source data or field mapping to comply with the target system's business rules. |
   | `SYNC_CONFLICT` | 409 | Two concurrent sync operations attempted to write to the same record, or the record was modified in the target system between the time it was read and the time the write was attempted (optimistic locking conflict). | The platform automatically retries `SYNC_CONFLICT` errors once per cycle with exponential backoff. If conflicts are persistent, review your sync schedule to ensure parallel jobs are not targeting overlapping record sets. Enable **Last-Write-Wins** conflict resolution under **Integrations → [Integration] → Advanced → Conflict Policy** if appropriate for your use case. |
   | `SYNC_QUOTA_EXCEEDED` | 429 / 507 | The external system's data storage quota or API operation quota has been reached. No additional records can be written until quota is freed or increased. | Contact the external system's administrator to increase the data or operation quota. Consider archiving old records in the target system to free storage space. Monitor quota usage via the platform's **Integrations → [Integration] → Usage** dashboard. |
-  | `SYNC_JOB_TIMEOUT` | N/A | The sync job exceeded its maximum allowed execution time (default: 2 hours for full syncs; 30 minutes for delta syncs) and was terminated by the platform to prevent resource starvation. | Narrow the sync scope by date range or record type under **Integrations → [Integration] → Sync Scope**. Schedule full syncs during off-peak hours. Contact support if the dataset is too large for the default timeout window — custom timeout limits are available on Enterprise plans. |
+  | `SYNC_JOB_TIMEOUT` | N/A | The sync job exceeded its maximum allowed execution time (default: 2 hours for full syncs; 30 minutes for delta syncs) and was terminated by the platform to protect overall system performance. | Narrow the sync scope by date range or record type under **Integrations → [Integration] → Sync Scope**. Schedule full syncs during off-peak hours. Contact support if the dataset is too large for the default timeout window — custom timeout limits are available on Enterprise plans. |
 </Accordion>
 
 <Accordion title="Data Errors (DATA_*)">
@@ -70,3 +70,33 @@ Every error surfaced by the platform — whether in the Admin Console, a sync lo
   | `FID_CONTRIBUTION_LIMIT_EXCEEDED` | 422 | The submitted contribution amount, when added to the participant's year-to-date total in Fidelity's system, would exceed the IRS annual contribution limit or the plan-level cap defined in the plan document. | Query the participant's current YTD total via **Integrations → Fidelity → Participant Contribution Report**. Recalculate the permissible contribution amount and resubmit the corrected record. Enable **Contribution Cap Enforcement** in **Integrations → Fidelity → Rules** to prevent future over-limit submissions automatically. |
   | `FID_ELIGIBILITY_FAILED` | 422 | The submitted enrollment or contribution record was rejected because the participant does not yet meet the plan's eligibility criteria as of the effective date in the payload. This is most common for new hires subject to a waiting period. | Verify the plan's eligibility waiting period in the plan document and confirm that the platform's **Eligibility Date Calculation** rule under **Integrations → Fidelity → Eligibility Rules** is configured correctly. The platform will hold the record in `PENDING_ELIGIBILITY` status and automatically resubmit it once the participant's eligibility date is reached. |
 </Accordion>
+
+---
+
+## Querying Error Codes Programmatically
+
+You can retrieve error codes directly from the platform API rather than reading them from the Admin Console. This is useful for building alerting pipelines, populating dashboards, or automating remediation runbooks.
+
+- **Sync Logs API** — Use `GET /api/v1/integrations/{integrationId}/sync-jobs/{jobId}/logs` to retrieve per-record error details for any sync job. Each failed record entry includes an `error_code`, `error_message`, and the source record identifier.
+- **Sync Job Status API** — Use `GET /api/v1/integrations/{integrationId}/sync-jobs` to list recent sync jobs with their overall status (`COMPLETED`, `FAILED`, `PARTIAL`, `PENDING`). Filter by `status=FAILED` to retrieve only jobs that require attention.
+- **Audit Log Export API** — Use `GET /api/v1/audit-logs` to export a time-bounded audit trail. Filter by `action_type=SYNC_FAILED` to correlate error events with configuration changes that preceded them.
+
+<Note>
+  API responses use the same error codes documented in this reference. The `error.code` field in any API error response will match a code in the tables above, so you can use this reference to interpret errors returned by programmatic integrations and build consistent error-handling logic.
+</Note>
+
+---
+
+## Related Pages
+
+<CardGroup cols={3}>
+  <Card title="Troubleshooting Guide" icon="wrench" href="/support/troubleshooting">
+    Step-by-step resolution procedures for the most common Workday, Jira, and Fidelity integration issues.
+  </Card>
+  <Card title="FAQ" icon="circle-question" href="/support/faq">
+    Answers to common questions about integrations, security, data handling, and support options.
+  </Card>
+  <Card title="Audit Logs" icon="shield-halved" href="/security/audit-logs">
+    Configure and export audit logs to track platform activity and support compliance requirements.
+  </Card>
+</CardGroup>
