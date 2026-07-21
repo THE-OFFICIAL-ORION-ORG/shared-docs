@@ -1,0 +1,418 @@
+---
+title: "Troubleshooting Common Integration Issues"
+sidebarTitle: "Troubleshooting"
+description: "Diagnose and resolve common Workday, Jira, and Fidelity integration issues, including connection errors, sync failures, and platform-level problems."
+---
+
+When an integration behaves unexpectedly, a structured diagnostic approach saves time and reduces escalations. This guide walks you through the most common issues across Workday, Jira, and Fidelity integrations, explains their root causes, and provides step-by-step resolution procedures. It also covers platform-level health checks, how to determine whether the Admin Console itself is the problem, and how to package diagnostic information before contacting support.
+
+<Tip>
+  Before escalating any connection issue to support, use the **Test Connection** button on the integration's Settings page. A successful test confirms network reachability, credential validity, and permission scope in a single operation — and eliminates the most common causes without opening a ticket.
+</Tip>
+
+---
+
+## System Status Check
+
+Before drilling into connector-level issues, verify that the platform itself is healthy. Many apparent integration failures are caused by upstream infrastructure events.
+
+<Steps>
+  <Step title="Check the Status Page">
+    Visit **status.yourplatform.com** to view real-time service health and any active incidents affecting sync workers, webhook delivery, or the Admin Console.
+  </Step>
+  <Step title="Review Recent Incident History">
+    Look at the last 72 hours of incidents. A resolved incident may still be causing delayed job processing or retrying webhook deliveries.
+  </Step>
+  <Step title="Subscribe to Status Alerts">
+    Click **Subscribe to Updates** on the status page to receive email or SMS notifications for future incidents, so you are informed before your users report problems.
+  </Step>
+</Steps>
+
+---
+
+## Admin Console Unreachable
+
+If you cannot load the Admin Console, the issue is almost always one of the following:
+
+<Note>
+  Admin Console availability is monitored separately from integration sync workers. An unreachable console does not necessarily mean active sync jobs have stopped — jobs continue to run on the backend during frontend outages.
+</Note>
+
+1. **Browser caching issue** — Hard-refresh with `Ctrl + Shift + R` (Windows/Linux) or `Cmd + Shift + R` (macOS) and clear site data.
+2. **Corporate proxy or VPN blocking the hostname** — Confirm that `admin.yourplatform.com` is on your network's allowlist and that your VPN split-tunnel rules do not drop HTTPS traffic on port 443.
+3. **SSO provider outage** — If your organization uses SAML SSO, check your identity provider's status page. A failing IdP prevents login even when the console itself is healthy.
+4. **Account suspension** — Log in to the billing portal at **billing.yourplatform.com** directly. A lapsed payment will suspend console access while leaving sync jobs in a degraded state.
+
+---
+
+## Connector-Level Troubleshooting
+
+<Tabs>
+  <Tab title="Workday">
+    ### Workday Integration Issues
+
+    Workday integrations communicate over REST and SOAP endpoints scoped to a tenant. Most issues trace back to misconfigured tenant URLs, service account states, or field schema mismatches.
+
+    <Accordion title="Connection Refused — Wrong Tenant URL">
+      **Symptoms**
+
+      - Integration status shows `INT_CONNECTION_FAILED` immediately after save.
+      - Sync logs display: `Connection refused: unable to reach host wd2.myworkday.com`.
+      - Test Connection returns a red error banner with no HTTP status code.
+
+      **Cause**
+
+      The tenant URL field contains an incorrect hostname, uses HTTP instead of HTTPS, or is missing the `/ccx/service/` path segment required by the Workday Web Services API.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Locate Your Tenant URL">
+          Log in to Workday directly. Your browser address bar shows a URL in the format `https://impl.workday.com/yourcompany/`. Note the subdomain (e.g., `impl`, `wd2`, `wd5`) and the tenant name segment.
+        </Step>
+        <Step title="Construct the Correct API Endpoint">
+          For REST API integrations, the base URL should be:
+          ```
+          https://<subdomain>.workday.com/<tenant>/v1/
+          ```
+          For SOAP (WWS), the endpoint is:
+          ```
+          https://<subdomain>.workday.com/ccx/service/<tenant>/<service>/<version>
+          ```
+        </Step>
+        <Step title="Update the Integration Settings">
+          In the Admin Console, navigate to **Integrations → Workday → Settings**, replace the URL, and click **Test Connection** before saving.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="ISU Account Locked">
+      **Symptoms**
+
+      - Sync jobs fail with `AUTH_INVALID_TOKEN` or `AUTH_INSUFFICIENT_PERMISSIONS`.
+      - Workday system logs (accessible to your Workday admin) show repeated failed login attempts for the Integration System User (ISU).
+      - The error message includes: `The account is locked due to excessive login failures`.
+
+      **Cause**
+
+      Workday locks an ISU account after a configurable number of consecutive authentication failures. This most often happens after a credential rotation where the platform was not updated with the new password, or when the ISU's security group membership was modified.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Unlock the ISU Account in Workday">
+          Ask your Workday security administrator to navigate to **Security → Integration System Users**, locate the ISU, and select **Unlock Account**.
+        </Step>
+        <Step title="Verify or Reset the Password">
+          If the lock was caused by a stale credential, reset the ISU password in Workday and immediately update it in the platform under **Integrations → Workday → Credentials**.
+        </Step>
+        <Step title="Enable the ISU Security Policy Exception">
+          Confirm that the ISU is not subject to session timeout or MFA policies by checking its assigned security group. ISU accounts should be in a dedicated, non-interactive security group.
+        </Step>
+        <Step title="Re-run the Sync Job">
+          After unlocking and updating credentials, trigger a manual sync from **Integrations → Workday → Sync Jobs → Run Now** and confirm the job completes without authentication errors.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Field Mapping Errors — Required Field Missing">
+      **Symptoms**
+
+      - Sync jobs complete but record counts show fewer successful upserts than expected.
+      - Error log entries contain `SYNC_FIELD_MAPPING_ERROR` or `DATA_REQUIRED_FIELD_MISSING`.
+      - Specific records fail with a message like: `Field 'Cost_Center_Reference' is required but no mapping was provided`.
+
+      **Cause**
+
+      The Workday object schema includes mandatory reference fields (such as cost centers, positions, or supervisory organizations) that have no corresponding source column in the mapped data. This typically happens after a Workday tenant upgrade that adds new required fields to existing business objects.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Open the Field Mapping Editor">
+          Navigate to **Integrations → Workday → Field Mappings** and filter for the object type named in the error (e.g., `Worker`, `Position`).
+        </Step>
+        <Step title="Identify Unmapped Required Fields">
+          Required fields are flagged with a red asterisk. Map each required field to a source column, a static default value, or a lookup transformation.
+        </Step>
+        <Step title="Use a Default Value for Optional-but-Required References">
+          If the source system does not carry the required field, set a platform-level default under **Mapping → Advanced → Default Value**. Workday will accept a valid reference ID for organizational defaults (e.g., a catch-all cost center code).
+        </Step>
+        <Step title="Validate and Replay Failed Records">
+          After updating mappings, use **Sync Jobs → Replay Failed Records** to reprocess only the records that failed — you do not need to re-sync the entire dataset.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Sync Job Stuck in Pending">
+      **Symptoms**
+
+      - A sync job shows status `PENDING` for more than 15 minutes with no progress.
+      - No error is recorded in the sync log.
+      - Subsequent scheduled jobs are queued behind the stuck job.
+
+      **Cause**
+
+      Pending jobs are usually caused by: a deadlocked sync worker (rare, typically self-resolving), a job queue backlog during high-traffic periods, or a job that acquired a lock on a shared resource and encountered an infrastructure interruption before releasing it.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Check the Platform Status Page">
+          Confirm there is no active incident affecting sync workers. If a worker-pool incident is open, your job will resume automatically once the incident resolves.
+        </Step>
+        <Step title="Cancel and Requeue the Job">
+          If no incident is active and the job has been pending for more than 20 minutes, navigate to **Sync Jobs → [Job Name] → Cancel**, then click **Run Now** to requeue it. The platform releases any held locks on cancellation.
+        </Step>
+        <Step title="Check for Conflicting Concurrent Jobs">
+          Workday integrations support only one active full-sync per tenant at a time. If a full sync and a delta sync are both queued, the delta sync will remain pending until the full sync completes. Review your schedule under **Integrations → Workday → Schedule**.
+        </Step>
+      </Steps>
+    </Accordion>
+  </Tab>
+
+  <Tab title="Jira">
+    ### Jira Integration Issues
+
+    The Jira connector uses Atlassian's REST API v3 with OAuth 2.0 or API token authentication. Most failures are authentication-related or stem from Jira Cloud configuration changes made outside the platform.
+
+    <Accordion title="401 Unauthorized — Expired API Token">
+      **Symptoms**
+
+      - All Jira sync jobs fail immediately with HTTP status `401`.
+      - Error log shows `AUTH_TOKEN_EXPIRED` or `AUTH_INVALID_TOKEN`.
+      - The Admin Console credential indicator shows a yellow warning badge on the Jira connector.
+
+      **Cause**
+
+      Atlassian API tokens do not expire by default, but they are invalidated when: the generating user's Atlassian account is deactivated, a Jira organization policy enforces API token expiration, or the token was manually revoked in **Atlassian Account Settings**.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Generate a New API Token">
+          Log in to **id.atlassian.com**, navigate to **Security → API Tokens → Create API Token**, give it a descriptive label (e.g., `Platform Integration – Production`), and copy the token immediately — it is only shown once.
+        </Step>
+        <Step title="Update the Credential in the Platform">
+          Navigate to **Integrations → Jira → Credentials**, replace the API Token field with the new value, and confirm the associated email address matches the Atlassian account that generated the token.
+        </Step>
+        <Step title="Test the Connection">
+          Click **Test Connection**. A green success state confirms the new token is valid. If the test still fails, verify that the Atlassian account has the **Browse Projects** and **Administer Jira** permissions.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Project Not Found — Wrong Project Key">
+      **Symptoms**
+
+      - Sync jobs for specific Jira projects fail with `INT_CONNECTION_FAILED` or a `404 Not Found` response.
+      - Error message: `Project with key 'OPS' not found or you do not have permission to access it`.
+      - Other projects in the same integration sync successfully.
+
+      **Cause**
+
+      Jira project keys are case-sensitive and can be changed by a Jira administrator. A project may also have been archived or deleted, or the integration service account may have lost **Browse Project** permission for that specific project.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Confirm the Current Project Key">
+          In Jira, navigate to **Project Settings → Details** for the target project. The project key is displayed at the top. Note the exact casing.
+        </Step>
+        <Step title="Update the Project Key in the Platform">
+          Navigate to **Integrations → Jira → Projects**, locate the affected project mapping, and update the key to match the current value in Jira.
+        </Step>
+        <Step title="Verify Service Account Permissions">
+          In Jira, go to **Project Settings → People** and confirm the integration service account (or the user whose token is in use) has at minimum the **Browse Projects** role for this project.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Webhook Delivery Failures">
+      **Symptoms**
+
+      - Real-time event sync is delayed or not occurring.
+      - The platform's **Webhook Logs** page shows repeated `502 Bad Gateway` or `timeout` responses for Jira events.
+      - Jira's own **System → WebHooks** page shows delivery failures with non-2xx responses.
+
+      **Cause**
+
+      Webhook delivery can fail for several reasons: the platform's webhook receiver URL changed (e.g., after a region migration), a network firewall is blocking inbound HTTPS requests from Atlassian's IP ranges, or the webhook was registered with an expired URL.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Confirm the Receiver URL">
+          Navigate to **Integrations → Jira → Webhooks** in the platform and copy the current inbound webhook URL. Atlassian IP ranges that must be allowed are listed in the platform's **Security → Network Allowlist** documentation.
+        </Step>
+        <Step title="Re-register the Webhook in Jira">
+          In Jira, go to **Settings → System → WebHooks**, delete the existing platform webhook, and create a new one using the current receiver URL. Select the event types you need (e.g., `Issue Created`, `Issue Updated`, `Issue Deleted`).
+        </Step>
+        <Step title="Test Webhook Delivery">
+          In Jira's webhook configuration, use the **Test** button to send a sample payload. Verify that the platform's **Webhook Logs** page records the event with a `200 OK` response.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Custom Field Sync Errors">
+      **Symptoms**
+
+      - Issues sync to Jira but custom field values are missing or `null`.
+      - Error log shows `SYNC_FIELD_MAPPING_ERROR` with a message referencing a field ID like `customfield_10042`.
+      - The issue in Jira shows all standard fields correctly but custom fields are blank.
+
+      **Cause**
+
+      Jira custom fields are identified by internal numeric IDs (e.g., `customfield_10042`) rather than display names. If a custom field is added or removed in a Jira project's field configuration scheme, the mapping in the platform becomes stale. Custom fields that are not present in a project's screen scheme are silently ignored by the Jira API, which appears as missing data rather than an error.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Retrieve Current Custom Field IDs">
+          Call the Jira REST API endpoint `GET /rest/api/3/field` to retrieve all fields and their IDs. Alternatively, in Jira navigate to **Settings → Issues → Custom Fields** and hover over a field name to see its ID in the URL.
+        </Step>
+        <Step title="Update Field Mappings in the Platform">
+          Navigate to **Integrations → Jira → Field Mappings** and update any custom field references to use the correct current IDs.
+        </Step>
+        <Step title="Verify Screen Scheme Inclusion">
+          Confirm that the target custom field is included in the **Edit Screen** for the issue type you are syncing. A field not on the screen will be silently dropped by Jira, even when sent in the API payload.
+        </Step>
+      </Steps>
+    </Accordion>
+  </Tab>
+
+  <Tab title="Fidelity">
+    ### Fidelity Integration Issues
+
+    The Fidelity connector handles benefits data exchange — primarily 401(k) contributions, participant enrollment, and eligibility — over a secured, credentialed API connection to Fidelity's Plan Sponsor Webstation (PSW). Data validation is stricter than in CRM or ITSM integrations because contribution records carry regulatory weight.
+
+    <Accordion title="Invalid Plan Code">
+      **Symptoms**
+
+      - Sync jobs fail at the first record with error `FID_INVALID_PLAN`.
+      - Log message: `Plan code 'DC001' is not recognized for the configured employer EIN`.
+      - No records are written; the entire batch is rejected.
+
+      **Cause**
+
+      The plan code in the integration settings does not match the canonical plan identifier registered in Fidelity's system for your employer EIN. This mismatch commonly occurs after a plan merger, a record-keeper transition, or when a test/sandbox plan code is used against the production endpoint.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Retrieve the Correct Plan Code">
+          Log in to Fidelity Plan Sponsor Webstation (PSW) and navigate to **Plan Administration → Plan Details**. The plan code is displayed next to the plan name and is typically a 3-6 character alphanumeric string.
+        </Step>
+        <Step title="Update the Platform Configuration">
+          In the Admin Console, navigate to **Integrations → Fidelity → Settings** and update the **Plan Code** field to match the value from PSW exactly, including case.
+        </Step>
+        <Step title="Confirm Employer EIN Alignment">
+          Verify that the EIN configured in the platform matches the EIN that owns the plan in PSW. A plan code valid under one EIN will not be recognized under another.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Participant Not Found">
+      **Symptoms**
+
+      - Individual contribution or enrollment records fail with `FID_PARTICIPANT_NOT_FOUND`.
+      - Log includes the participant's SSN (masked) or employee ID and message: `No matching participant record in Fidelity`.
+      - Other participants in the same batch succeed.
+
+      **Cause**
+
+      Fidelity's system cannot locate a participant because: the participant was never enrolled in the plan, the Social Security Number or employee ID in the source HR system does not match what Fidelity has on file, or the participant's record was merged/deactivated after a name change or re-hire event.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Verify the Participant Exists in PSW">
+          In Fidelity PSW, search for the participant by SSN under **Participant Inquiry**. If no record is found, the participant must be enrolled before contributions can be submitted.
+        </Step>
+        <Step title="Check for SSN or ID Mismatches">
+          Compare the SSN stored in your HR system (Workday or HRIS source) against the SSN in PSW for this participant. Even a single transposed digit will cause a lookup failure. Corrections to SSNs in PSW require a paper or secure digital amendment process — contact your Fidelity relationship manager.
+        </Step>
+        <Step title="Re-enroll or Reactivate if Necessary">
+          If the participant is a re-hire, their Fidelity record may be in a terminated state. PSW supports reactivation under **Participant Maintenance → Reactivate Participant**.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Contribution Limit Exceeded">
+      **Symptoms**
+
+      - Contribution records for specific participants fail with `FID_CONTRIBUTION_LIMIT_EXCEEDED`.
+      - Log shows the attempted contribution amount and the IRS annual limit.
+      - The rejection is applied per-participant, not to the entire batch.
+
+      **Cause**
+
+      The submitted contribution amount would cause the participant's year-to-date total to exceed the IRS annual contribution limit (or the plan's defined limit, if lower). This often occurs when a lump-sum catch-up contribution is submitted without accounting for contributions already recorded at Fidelity from a prior payroll processor.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Query Year-to-Date Contributions">
+          Use the platform's **Fidelity → Participant Contribution Report** or query PSW directly under **Contribution Inquiry** to retrieve the participant's current YTD total.
+        </Step>
+        <Step title="Recalculate the Contribution Amount">
+          Subtract the YTD total from the applicable IRS limit. Submit the corrected amount in the next sync cycle, or manually enter a one-time adjusted contribution via PSW.
+        </Step>
+        <Step title="Enable Automatic Limit Guards">
+          In the platform, navigate to **Integrations → Fidelity → Rules** and enable **Contribution Cap Enforcement**. With this rule active, the platform automatically reduces over-limit contributions to the permissible maximum and flags them for payroll review rather than failing the record.
+        </Step>
+      </Steps>
+    </Accordion>
+
+    <Accordion title="Eligibility Validation Failure">
+      **Symptoms**
+
+      - New employee records submitted to Fidelity fail with `FID_ELIGIBILITY_FAILED`.
+      - Log message: `Participant does not meet plan eligibility requirements as of effective date`.
+      - The failure affects only recently hired employees, not existing participants.
+
+      **Cause**
+
+      The plan document specifies a waiting period (e.g., 90 days or 1,000 hours of service) before an employee is eligible to participate. The platform is submitting enrollment data before the waiting period is met, typically because the hire date in Workday was backdated or the eligibility calculation is using the wrong effective date.
+
+      **Resolution**
+
+      <Steps>
+        <Step title="Verify the Effective Date in the Payload">
+          In the platform's **Sync Logs**, expand the failed record and inspect the `effective_date` field in the raw payload. Confirm it matches the employee's actual eligibility date, not their hire date.
+        </Step>
+        <Step title="Configure Eligibility Date Derivation">
+          Navigate to **Integrations → Fidelity → Eligibility Rules** and confirm that the **Eligibility Date Calculation** setting is set to `Hire Date + Waiting Period`, not `Hire Date`. Input the waiting period in days as defined in the plan document.
+        </Step>
+        <Step title="Re-submit After the Waiting Period">
+          The platform's automatic retry will re-attempt failed eligibility records on the next sync cycle. If the employee's eligibility date is in the future, the record will remain in a `PENDING_ELIGIBILITY` state and will be submitted automatically once the date is reached.
+        </Step>
+      </Steps>
+    </Accordion>
+  </Tab>
+</Tabs>
+
+---
+
+## Collecting Diagnostic Information for Support
+
+If you cannot resolve an issue using this guide, collect the following information before opening a support ticket. Providing this data upfront eliminates the most common back-and-forth delays.
+
+<CardGroup cols={2}>
+  <Card title="Sync Job ID" icon="fingerprint">
+    Found in **Sync Jobs → [Job Name] → Details**. The job ID is a UUID in the format `sync_01HXY...`. Include this in every ticket — it allows support to pull the full execution trace.
+  </Card>
+  <Card title="Error Code & Message" icon="triangle-exclamation">
+    Copy the exact error code (e.g., `SYNC_FIELD_MAPPING_ERROR`) and the full error message text from the sync log. Truncated messages prevent accurate diagnosis.
+  </Card>
+  <Card title="Timestamp (with Timezone)" icon="clock">
+    Record the UTC timestamp of the failure, or specify your local timezone if you are reading local times from the UI. Include the timestamp of the first failure, not just the most recent one.
+  </Card>
+  <Card title="Integration Name & Environment" icon="plug">
+    Specify the exact integration name as it appears in the Admin Console, and whether you are operating in **Production**, **Staging**, or **Sandbox**. Issues in different environments have separate log streams.
+  </Card>
+</CardGroup>
+
+<Note>
+  You can export a pre-formatted diagnostic bundle directly from the Admin Console by navigating to **Integrations → [Integration Name] → Support → Export Diagnostic Bundle**. This bundle includes the job ID, error codes, log excerpts, and sanitized configuration details in a single JSON file ready to attach to your support ticket.
+</Note>

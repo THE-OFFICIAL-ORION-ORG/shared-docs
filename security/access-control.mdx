@@ -1,0 +1,186 @@
+---
+title: "Access Control: Roles, Permissions, and MFA Enforcement"
+sidebarTitle: "Access Control"
+description: "Configure RBAC roles, enforce MFA for your organization, restrict access with IP allowlisting, and follow service account best practices."
+---
+
+Controlling who can access the platform and what they can do is one of the most effective ways to reduce your attack surface. The platform provides a layered access control system built on role-based access control (RBAC), IP allowlisting, and multi-factor authentication (MFA) enforcement — all configurable from the Admin Console without requiring a support ticket. This page explains each control, defines the built-in roles and their permissions, and walks you through the configuration steps for each mechanism.
+
+## Role-Based Access Control (RBAC)
+
+Every user and service account in the platform is assigned exactly one role. That role determines which resources the identity can read, which actions it can take, and which sections of the Admin Console it can access. The platform ships with four built-in roles that cover the most common organizational needs.
+
+### Built-in Roles
+
+| Role | Description | Key Permissions |
+|---|---|---|
+| `Admin` | Full platform access | Manage integrations, configure connectors, manage users and roles, view and export audit logs, change security settings, manage encryption keys |
+| `Integration Manager` | Manage integration configuration | Create, edit, and delete integrations; configure connectors; view sync logs; **cannot** manage users, roles, or security settings |
+| `Viewer` | Read-only monitoring | View integration status, sync history, and run logs; **cannot** make configuration changes or trigger manual syncs |
+| `Auditor` | Compliance and audit read-only | View and export audit logs and compliance reports; **cannot** view integration configuration or trigger any actions |
+
+### Role Capabilities at a Glance
+
+<Tabs>
+  <Tab title="Admin">
+    The `Admin` role has unrestricted access to every capability in the platform. Admins can:
+
+    - Create, edit, enable, disable, and delete integrations
+    - Manage connector credentials and OAuth connections
+    - Invite users and assign or change their roles
+    - Enable or disable MFA enforcement for the organization
+    - Configure IP allowlists
+    - Rotate encryption keys and manage BYOK settings
+    - View, search, filter, and export audit logs
+    - Request compliance documentation
+    - Configure SIEM streaming for audit logs
+    - Manage data residency settings
+  </Tab>
+  <Tab title="Integration Manager">
+    The `Integration Manager` role is scoped to integration operations. Integration Managers can:
+
+    - Create, edit, enable, disable, and delete integrations
+    - Configure connector settings and update credentials
+    - Trigger manual syncs and view sync logs
+    - View integration run history and error details
+
+    Integration Managers **cannot**:
+
+    - Invite users or change role assignments
+    - View or export audit logs
+    - Access encryption or security settings
+    - Change MFA or IP allowlist policies
+  </Tab>
+  <Tab title="Viewer">
+    The `Viewer` role is a read-only monitoring role. Viewers can:
+
+    - View the status of all integrations (enabled, disabled, erroring)
+    - View sync logs and run history for all integrations
+    - View connector names and types (but not credentials)
+
+    Viewers **cannot**:
+
+    - Change any configuration
+    - Trigger syncs or other actions
+    - View audit logs
+    - Access security or user management settings
+  </Tab>
+  <Tab title="Auditor">
+    The `Auditor` role is purpose-built for compliance and security teams. Auditors can:
+
+    - View, search, and filter audit logs
+    - Export audit log data via the Admin Console and API
+    - View compliance report summaries and certification status
+
+    Auditors **cannot**:
+
+    - View integration configuration or sync logs
+    - Trigger any actions
+    - Access user management or security settings
+  </Tab>
+</Tabs>
+
+### Assigning Roles in the Admin Console
+
+<Steps>
+  <Step title="Navigate to User Management">
+    Log in to the Admin Console with an `Admin` account. Click **Settings** in the left navigation, then select **Users & Roles**.
+  </Step>
+  <Step title="Locate the user">
+    Find the user in the list by searching their name or email address. Click their row to open the user detail panel.
+  </Step>
+  <Step title="Change the role assignment">
+    In the user detail panel, click the **Role** dropdown. Select the appropriate role from the list. The change takes effect immediately — the user's active session will reflect the new permissions within 60 seconds without requiring them to log out.
+  </Step>
+  <Step title="Confirm the change">
+    Click **Save Changes**. The role change is recorded in the audit log with your identity as the actor, the user's identity as the resource, and the old and new role values.
+  </Step>
+</Steps>
+
+<Tip>
+  Apply the **least-privilege principle** when assigning roles: grant users the most restrictive role that allows them to complete their job function. Most operational users should be `Integration Manager` or `Viewer`. Reserve `Admin` for a small number of trusted individuals who actively manage the platform, and use `Auditor` for your security and compliance team members who need log access but should not touch integration configuration.
+</Tip>
+
+<Warning>
+  Never share Admin credentials between individuals. Each administrator must have their own account with the `Admin` role. Shared credentials make it impossible to attribute actions in the audit log to a specific person, which undermines your ability to investigate incidents and satisfy compliance audits. If you need to offboard an admin, disable their account — do not change the password and pass it to someone else.
+</Warning>
+
+## IP Allowlisting
+
+IP allowlisting restricts Admin Console access and API calls to requests originating from IP addresses or CIDR ranges you explicitly trust. Any request from an address outside the allowlist is rejected with a `403 Forbidden` response before authentication is even attempted.
+
+### Configuring IP Allowlists
+
+<Steps>
+  <Step title="Open Network Restrictions">
+    In the Admin Console, navigate to **Settings → Security → Network Restrictions**.
+  </Step>
+  <Step title="Add allowed IP ranges">
+    Click **Add IP Range**. Enter a single IPv4 address (e.g., `203.0.113.10`) or a CIDR block (e.g., `203.0.113.0/24`). Add a description label so you can identify the range later (e.g., "Corporate VPN egress" or "CI/CD pipeline NAT IP").
+  </Step>
+  <Step title="Test before saving">
+    Before clicking **Save**, verify that your current IP address is included in the allowlist. The Admin Console shows your current IP address at the top of the Network Restrictions page. Saving an allowlist that excludes your own IP will lock you out immediately.
+  </Step>
+  <Step title="Save and verify">
+    Click **Save Allowlist**. Open a new browser window or use a tool like `curl` from your network to confirm that API calls succeed. Test from an excluded IP to confirm that access is blocked as expected.
+  </Step>
+</Steps>
+
+<Warning>
+  If you lock yourself out by saving an IP allowlist that excludes your IP, contact support immediately. An `Admin` with access from an allowed IP can remove the restriction, or the support team can assist with emergency recovery after identity verification.
+</Warning>
+
+<Info>
+  IP allowlisting applies to both the Admin Console web interface and all API endpoints. It does not apply to inbound webhook receivers — those must remain reachable by third-party systems and are protected by webhook signature verification instead.
+</Info>
+
+## Multi-Factor Authentication (MFA)
+
+MFA adds a second verification step beyond a password. The platform supports TOTP-based authenticator apps (Google Authenticator, Authy, 1Password, etc.) and WebAuthn hardware security keys (YubiKey, macOS Touch ID, Windows Hello).
+
+### Requiring MFA for Your Organization
+
+When you enable MFA enforcement at the organization level, every user is required to enroll an MFA method before they can complete their next login. Existing sessions remain valid until they naturally expire, after which re-authentication requires MFA.
+
+<Steps>
+  <Step title="Open Authentication Settings">
+    Navigate to **Settings → Security → Authentication**.
+  </Step>
+  <Step title="Enable MFA enforcement">
+    Toggle **Require MFA for all users** to the on position. You will see a confirmation dialog explaining that users without an enrolled MFA method will be prompted to enroll on their next login before being granted access.
+  </Step>
+  <Step title="Set the grace period (optional)">
+    You can set a grace period of 1–7 days during which existing users can log in without MFA while they complete enrollment. After the grace period, unenrolled users are blocked until they enroll. The default grace period is 3 days.
+  </Step>
+  <Step title="Save and notify users">
+    Click **Save**. The platform sends an email notification to all affected users explaining the MFA requirement and linking to enrollment instructions. Monitor the **Users & Roles** page to track enrollment progress — the **MFA Status** column shows `Enrolled`, `Not enrolled`, or `Grace period`.
+  </Step>
+</Steps>
+
+<Note>
+  MFA enforcement applies to all human user accounts. Service accounts authenticate via API tokens rather than interactive login, so MFA enforcement does not apply to them. Service account security is instead managed through token scoping and rotation — see the section below.
+</Note>
+
+## Service Account Best Practices
+
+Service accounts are non-human identities used by automated systems (CI/CD pipelines, internal applications, scripts) to interact with the platform API. Follow these practices to keep service account access secure.
+
+<Accordion title="Use dedicated service accounts per system">
+  Create a separate service account for each system or pipeline that needs API access. Never reuse a single service account token across multiple systems. Dedicated accounts make it easy to revoke access for one system without disrupting others, and they produce clean, attributable audit log entries.
+</Accordion>
+
+<Accordion title="Assign the minimum necessary role">
+  Most automated systems only need to read integration status or trigger syncs. Assign the `Viewer` or `Integration Manager` role to service accounts rather than `Admin`. If a service account token is compromised, a lower-privilege role limits the blast radius.
+</Accordion>
+
+<Accordion title="Rotate API tokens regularly">
+  Service account API tokens do not expire automatically unless you configure a rotation policy. Navigate to **Settings → Service Accounts**, select the account, and click **Rotate Token** to issue a new token and invalidate the previous one. Update your consuming systems with the new token before completing the rotation. A rotation schedule of 90 days or less is recommended.
+</Accordion>
+
+<Accordion title="Store tokens in a secrets manager">
+  Never hard-code service account tokens in source code, configuration files committed to version control, or CI/CD environment variables visible to all contributors. Store them in a secrets manager (AWS Secrets Manager, HashiCorp Vault, GitHub Actions encrypted secrets) and inject them at runtime.
+</Accordion>
+
+<Accordion title="Review and remove unused service accounts">
+  Audit service accounts quarterly. Any service account that has not made an API call in 90 days should be reviewed and likely disabled. The **Last Active** column in **Settings → Service Accounts** shows the last API call timestamp for each account.
+</Accordion>

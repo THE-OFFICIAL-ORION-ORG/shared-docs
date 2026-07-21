@@ -1,0 +1,154 @@
+---
+title: "Data Flow: Sync Modes and Transformation Pipeline"
+sidebarTitle: "Data Flow"
+description: "Understand how data moves through the platform's ingest, validate, transform, and deliver pipeline across real-time and scheduled sync modes."
+---
+
+Every piece of data that enters the Integration & Security Platform travels through a defined, four-stage pipeline before it reaches the target system. This design ensures that malformed records are caught early, transformations are applied consistently, and every delivery is confirmed and logged. Understanding this pipeline helps you diagnose issues faster, configure field mappings correctly, and choose the sync mode that matches your latency and volume requirements.
+
+## Sync Modes
+
+The platform offers two sync modes. You select a mode when you create or edit a sync job, and you can change it at any time without losing your field mapping configuration.
+
+<Tabs>
+  <Tab title="Real-Time (Event-Driven)">
+    In real-time mode, an inbound webhook from the source system triggers the sync job the moment a change occurs. The platform receives the event payload, validates its HMAC signature, and immediately passes it into the transformation pipeline.
+
+    **Best for:** HR lifecycle events (new hires, terminations), Jira issue state changes, Fidelity transaction notifications — any scenario where downstream systems must reflect changes within seconds.
+
+    **Latency:** Typically under five seconds from event receipt to delivery confirmation.
+
+    <Note>
+      Your source system must support outbound webhooks and be configured to send them to your platform-assigned ingest URL. You can find this URL in **Integrations → [Connector] → Webhook Settings**.
+    </Note>
+  </Tab>
+  <Tab title="Scheduled (Batch)">
+    In scheduled mode, the platform polls the source system or reads a data export on a cron schedule you define (minimum interval: five minutes). All records retrieved in a single poll are processed as a batch through the pipeline.
+
+    **Best for:** Nightly payroll exports, weekly Fidelity benefit enrollment reconciliations, bulk Jira project imports — scenarios where slight latency is acceptable and volume is high.
+
+    **Latency:** Equal to your configured interval plus pipeline processing time (typically seconds to a few minutes depending on batch size).
+
+    <Tip>
+      For large batches exceeding 50,000 records, schedule your job during off-peak hours and enable **Parallel Processing** in the sync job settings to reduce total run time.
+    </Tip>
+  </Tab>
+</Tabs>
+
+## Transformation Pipeline
+
+Regardless of sync mode, every record passes through the same four-stage pipeline.
+
+```plaintext
+┌─────────────────────────────────────────────────────────────┐
+│                    TRANSFORMATION PIPELINE                  │
+│                                                             │
+│   ┌─────────┐    ┌──────────┐    ┌───────────┐    ┌──────┐ │
+│   │  INGEST │───▶│ VALIDATE │───▶│ TRANSFORM │───▶│DELIV-│ │
+│   │         │    │          │    │           │    │  ER  │ │
+│   │ Pull or │    │ Schema   │    │ Field map │    │ Push │ │
+│   │ receive │    │ Required │    │ Type coer-│    │ Con- │ │
+│   │ payload │    │ fields   │    │ cion      │    │ firm │ │
+│   │         │    │ Format   │    │ Custom    │    │ Log  │ │
+│   └─────────┘    └──────────┘    │ rules     │    └──────┘ │
+│        │               │         └───────────┘       │     │
+│        ▼               ▼               │              ▼     │
+│   Dead-letter     Validation      Transform       Delivery  │
+│   queue           error log       error log       receipt   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Stage 1 — Ingest
+
+The platform receives data either by pulling from the source system's API (scheduled mode) or by accepting an inbound HTTP POST from the source's webhook dispatcher (real-time mode). The raw payload is stored temporarily in an encrypted ingest buffer before passing to the next stage.
+
+### Stage 2 — Validate
+
+The validator checks each record against the schema defined in your connector configuration:
+
+- **Required fields:** Any field marked required must be present and non-null.
+- **Data types:** Field values must match the expected type (string, integer, ISO 8601 date, etc.).
+- **Format rules:** Fields with format constraints (e.g., email addresses, UUIDs) are checked with regex validation.
+
+Records that fail validation are written to the **Validation Error Log** visible in the Admin Console and are not passed to the transform stage. The sync job continues processing remaining records in the batch.
+
+### Stage 3 — Transform
+
+The transformation engine applies your field mappings and any custom transformation rules to each validated record:
+
+- **Field mappings:** Source field names and structures are translated to the target schema.
+- **Type coercion:** Values are cast to the target type where a safe conversion exists (e.g., `"42"` → `42`).
+- **Custom rules:** JavaScript-based transformation functions you write in the Admin Console are executed here (e.g., concatenating first and last name fields, or deriving a department code from a cost center).
+
+### Stage 4 — Deliver
+
+The delivery stage pushes transformed records to the target system via its API. The platform captures the HTTP response code and body from the target for each record. A `2xx` response marks the record as delivered. Any other response triggers the retry logic described below.
+
+## Retry Logic and Error Handling
+
+The platform uses exponential backoff for delivery failures. If the target system returns a non-`2xx` response, the platform retries the delivery on this schedule:
+
+| Attempt | Delay |
+|---|---|
+| 1st retry | 30 seconds |
+| 2nd retry | 2 minutes |
+| 3rd retry | 10 minutes |
+| 4th retry | 1 hour |
+| Final retry | 6 hours |
+
+After all retries are exhausted, the record is moved to the **Dead-Letter Queue (DLQ)**. You can inspect DLQ entries in **Integrations → [Connector] → Dead-Letter Queue**, review the last error response, and manually re-enqueue records once the underlying issue is resolved.
+
+<Warning>
+  Records in the Dead-Letter Queue are retained for 14 days. After that, they are permanently deleted. Set up a DLQ alert under **Settings → Notifications** to receive an email or Slack message whenever a record enters the queue.
+</Warning>
+
+## Webhook Payload Structure
+
+When the platform receives a real-time event from a source system, it expects the payload to conform to the following structure. The `signature` header is used for HMAC-SHA256 verification.
+
+**Request headers:**
+
+```http
+POST /ingest/v1/{connector_id} HTTP/1.1
+Content-Type: application/json
+X-Platform-Signature: sha256=3b4c2d1e...
+X-Platform-Timestamp: 1714000000
+```
+
+**Payload body:**
+
+```json
+{
+  "event_id": "evt_01HXZ9K2MBNP4Q7RSTVW3",
+  "event_type": "record.created",
+  "source_system": "workday",
+  "connector_id": "conn_workday_prod",
+  "occurred_at": "2024-04-25T10:30:00Z",
+  "payload": {
+    "record_type": "worker",
+    "record_id": "WD-00123456",
+    "fields": {
+      "employee_id": "E10042",
+      "first_name": "Jordan",
+      "last_name": "Rivera",
+      "email": "jordan.rivera@example.com",
+      "department": "Engineering",
+      "hire_date": "2024-04-25",
+      "employment_type": "full_time"
+    }
+  }
+}
+```
+
+<Info>
+  The `event_id` field is idempotent. If the same `event_id` is received more than once (e.g., due to a source-side retry), the platform deduplicates the event and does not re-process it. Deduplication keys are stored for 24 hours.
+</Info>
+
+## Monitoring Pipeline Health
+
+You can monitor the health of your data pipeline from the Admin Console:
+
+- **Run Logs** (`Integrations → [Connector] → Run Logs`): Per-job execution history with record counts for ingested, validated, transformed, and delivered records.
+- **Error Log** (`Integrations → [Connector] → Errors`): Validation and transformation errors with the offending record and field highlighted.
+- **Dead-Letter Queue** (`Integrations → [Connector] → Dead-Letter Queue`): Undeliverable records with full delivery attempt history.
+- **Pipeline Metrics** (`Observability → Metrics`): Aggregate throughput, error rate, and latency charts across all connectors.

@@ -1,0 +1,84 @@
+---
+title: "Security Reference: Platform Security Model Overview"
+sidebarTitle: "Security Overview"
+description: "Understand the platform's defense-in-depth security model, its four core pillars, and your shared responsibility for keeping integrations secure."
+---
+
+The platform is built on a defense-in-depth security model, which means security controls are layered across every tier — from the network perimeter to application logic to the physical data center. No single control is treated as a complete safeguard. Instead, encryption, access control, audit logging, and compliance certifications work together so that a failure in one layer never exposes your enterprise data. Whether you are connecting Workday payroll records, Jira project data, or Fidelity 401(k) feeds, every byte of data in transit and at rest is subject to the same rigorous baseline controls.
+
+## Security Pillars
+
+The platform organizes its security posture around four core pillars. Each pillar addresses a distinct threat surface and maps to a set of technical and administrative controls that the platform enforces on your behalf.
+
+<CardGroup cols={2}>
+  <Card title="Data Encryption" icon="lock" href="/security/data-encryption">
+    AES-256 encryption at rest, TLS 1.2+ in transit, secrets vault for credentials, and bring-your-own-key (BYOK) support for enterprise customers.
+  </Card>
+  <Card title="Access Control" icon="shield-halved" href="/security/access-control">
+    Role-based access control (RBAC), IP allowlisting, MFA enforcement, and service account best practices to limit exposure.
+  </Card>
+  <Card title="Audit Logs" icon="list-check" href="/security/audit-logs">
+    Tamper-evident logs of every user action, integration event, and configuration change — exportable to your SIEM of choice.
+  </Card>
+  <Card title="Compliance" icon="certificate" href="/security/compliance">
+    SOC 2 Type II, ISO 27001, GDPR, HIPAA, and CCPA coverage with data residency options across US, EU, and APAC regions.
+  </Card>
+</CardGroup>
+
+## Shared Responsibility Model
+
+Security is a shared responsibility between the platform and your organization. Understanding where the platform's obligations end and yours begin is essential for maintaining a defensible security posture.
+
+| Responsibility | Platform | You |
+|---|---|---|
+| Physical data center security | ✅ | — |
+| Encryption at rest and in transit | ✅ | — |
+| Secrets vault and credential storage | ✅ | — |
+| Platform-level vulnerability patching | ✅ | — |
+| SOC 2 / ISO 27001 certification maintenance | ✅ | — |
+| Network perimeter and DDoS protection | ✅ | — |
+| User account management and offboarding | — | ✅ |
+| Role assignment and least-privilege enforcement | — | ✅ |
+| MFA enrollment for your users | — | ✅ |
+| IP allowlist configuration | — | ✅ |
+| Audit log review and alerting | — | ✅ |
+| Custom integration credential rotation | — | ✅ |
+| Data subject request handling (GDPR/CCPA) | Tooling provided | Your obligation |
+
+### What the Platform Handles
+
+The platform manages all infrastructure-level security controls. This includes operating the secrets vault, maintaining encryption key hierarchies, running intrusion detection systems, and completing third-party audits for SOC 2 and ISO 27001. You never need to configure TLS certificates, harden the underlying compute infrastructure, or manage the certificate authority chain for API connections.
+
+### What You Are Responsible For
+
+Your organization controls the human and identity layer. You are responsible for assigning the correct roles to users, enforcing MFA enrollment, offboarding departing employees promptly, reviewing audit logs for suspicious activity, and rotating any credentials your team has issued. The platform gives you the tools to do all of this — the Admin Console, the Audit Logs API, and configurable MFA policies — but the discipline of using them consistently is yours.
+
+## Defense-in-Depth Architecture
+
+The platform's layered controls follow the principle that every integration request must pass through multiple independent security checks before data is read or written.
+
+<Steps>
+  <Step title="Network Layer">
+    All inbound traffic passes through DDoS mitigation and IP allowlist enforcement before reaching the application tier. Requests originating outside your configured IP ranges are rejected at the edge.
+  </Step>
+  <Step title="Authentication Layer">
+    Every API call and Admin Console login requires a valid bearer token or session credential. MFA enforcement applies at this layer for human users.
+  </Step>
+  <Step title="Authorization Layer">
+    Authenticated identities are checked against RBAC policies. A user with the `Viewer` role cannot trigger a sync or access audit logs, even with a valid session token.
+  </Step>
+  <Step title="Data Layer">
+    All reads and writes to integration data, credentials, and configuration pass through the secrets vault and encrypted storage layer. Credential values are never returned in plaintext through any API response.
+  </Step>
+  <Step title="Audit Layer">
+    Every action that reaches the data layer — whether it succeeds or fails — is written to the tamper-evident audit log. Log entries are immutable after creation.
+  </Step>
+</Steps>
+
+## Security Contact and Responsible Disclosure
+
+If you discover a potential security vulnerability in the platform, report it through the responsible disclosure program before sharing it publicly. The security team commits to acknowledging all valid reports within two business days and providing a remediation timeline within ten business days.
+
+<Note>
+  To report a security vulnerability, email **security@platform.example.com** with a detailed description of the issue, steps to reproduce, and your contact information. Do not include sensitive customer data in disclosure reports. For general security questions or to request compliance documentation, contact your account manager or open a support ticket tagged **Security**.
+</Note>

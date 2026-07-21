@@ -1,0 +1,151 @@
+---
+title: "Set Up the Workday Connector in 6 Steps"
+sidebarTitle: "Setup"
+description: "Follow this step-by-step guide to configure the Workday connector, from creating an ISU in Workday to running your first scheduled sync."
+---
+
+Setting up the Workday connector involves creating a dedicated integration user in Workday, registering the connection on the platform, and configuring which data objects to sync on what schedule. The steps below walk you through the entire process from your Workday tenant to a live, tested connection. Complete each step in order — later steps depend on credentials and settings established earlier.
+
+<Warning>
+  The Integration System User (ISU) you create should follow the **least-privilege principle**. Grant only the security group memberships listed in Step 2 and no additional roles. Overly permissive ISU accounts expose sensitive HR and payroll data beyond what this integration requires and may violate your organization's security policies.
+</Warning>
+
+## Setup Steps
+
+<Steps>
+  <Step title="Create an Integration System User (ISU) in Workday">
+    An ISU is a non-human Workday account used exclusively for API and integration access. Using a dedicated ISU — rather than a named employee account — ensures the connection remains stable when individuals leave or change roles.
+
+    1. Log in to your Workday tenant as a system administrator.
+    2. Search for the **Create Integration System User** task in the search bar.
+    3. Enter a descriptive username (e.g., `ISU_PlatformSync`) and a strong, randomly generated password.
+    4. Set the **Session Timeout Minutes** to `0` to prevent the ISU session from expiring during long-running sync operations.
+    5. Uncheck **Require New Password at Next Sign In** — automated accounts cannot fulfill interactive password prompts.
+    6. Save the ISU record and note the username and password for use in Step 4.
+  </Step>
+
+  <Step title="Assign the ISU to Required Security Groups">
+    The ISU must belong to the correct Workday security groups to read and write the data objects this integration accesses. Add the ISU to each of the following security groups using the **Maintain Permissions for Security Group** task:
+
+    | Security Group | Purpose |
+    |---|---|
+    | **Integration Processing** | Allows the ISU to execute integration runs and access integration logs |
+    | **Workday Connector** | Grants access to standard Workday connector framework operations |
+    | **HCM Viewer** | Read access to Worker, Organization, and Compensation data |
+    | **Payroll Input** | Read and write access to payroll input records |
+    | **Absence Management Viewer** | Read access to absence requests and balance data |
+
+    After assigning security groups, run the **Activate Pending Security Policy Changes** task in Workday to apply the permissions immediately.
+  </Step>
+
+  <Step title="Register an API Client in the Platform Admin Console">
+    Before entering Workday credentials, register a new connector entry in the platform so that credentials are stored and encrypted correctly.
+
+    1. Navigate to **Admin Console → Integrations → Add Connector**.
+    2. Select **Workday** from the integration catalog.
+    3. Click **Register New API Client**.
+    4. Copy the generated **Client ID** — you will need this if your Workday tenant uses OAuth 2.0 client credential flows in addition to ISU authentication.
+    5. Leave the connector in **Draft** status until you complete credential entry in the next step.
+  </Step>
+
+  <Step title="Enter Your Workday Tenant URL and Credentials">
+    With the API client registered, populate the connector's configuration fields.
+
+    1. In the connector detail view, click **Edit Configuration**.
+    2. Enter your **Tenant URL**, **ISU Username**, and **ISU Password** in the fields provided (see the [Configuration Fields](#configuration-fields) reference below).
+    3. Select the **Workday API version** that matches your tenant (check **Workday Community → Tenant Configuration** if unsure).
+    4. Click **Save Configuration**. Credentials are encrypted at rest using AES-256 and are never displayed again after saving.
+  </Step>
+
+  <Step title="Test the Connection">
+    Validate that the platform can reach your Workday tenant and authenticate successfully before enabling any live sync.
+
+    1. In the connector detail view, click **Test Connection**.
+    2. The platform sends a lightweight authentication request to the Workday REST API.
+    3. A **Connection Successful** banner confirms the ISU credentials are valid and the tenant URL is reachable.
+    4. If the test fails, review the error message in the **Connection Logs** panel. Common causes include incorrect tenant URLs, ISU password mismatches, and pending security policy activations in Workday.
+
+    <Info>
+      Connection tests do not trigger any data reads or writes. They only verify authentication. You can run a connection test at any time from the connector detail view without affecting live sync.
+    </Info>
+  </Step>
+
+  <Step title="Configure Initial Sync Settings">
+    Define the schedule and scope for your first — and all future — sync runs.
+
+    1. In the connector detail view, open the **Sync Settings** tab.
+    2. Set the **Sync Frequency** using a cron expression (default: `0 * * * *` — every hour on the hour).
+    3. Under **Enabled Data Objects**, select which objects to include: Workers, Organizations, Compensation Plans, Payroll Inputs, and/or Absence Records.
+    4. Choose a **Sync Direction** for each object (Platform → Workday, Workday → Platform, or Bidirectional).
+    5. Set the **Initial Load Strategy**: select **Full Sync** to pull all historical records on the first run, or **Incremental Only** to sync only records changed after a cutoff date you specify.
+    6. Click **Enable Connector** to move the connector from Draft to Active. The first sync run will begin at the next scheduled interval, or you can trigger an immediate run by clicking **Run Now**.
+  </Step>
+</Steps>
+
+## Configuration Fields
+
+Use these fields when building or updating a connector configuration programmatically via the platform API.
+
+<ParamField path="tenant_url" type="string" required>
+  Your Workday tenant base URL, including the protocol and company identifier. Do not include trailing slashes.
+
+  **Example:** `https://wd3.myworkday.com/yourcompany`
+</ParamField>
+
+<ParamField path="isu_username" type="string" required>
+  The username of the Integration System User created in Step 1.
+
+  **Example:** `ISU_PlatformSync`
+</ParamField>
+
+<ParamField path="isu_password" type="string" required>
+  The password for the ISU account. This value is write-only — it is encrypted on submission and cannot be retrieved after saving.
+</ParamField>
+
+<ParamField path="sync_frequency" type="string">
+  A cron expression defining how often the sync job runs. Defaults to `0 * * * *` (every hour).
+
+  **Example:** `0 2 * * *` (daily at 02:00 UTC)
+</ParamField>
+
+<ParamField path="enabled_objects" type="array">
+  An array of data object identifiers specifying which object types to include in sync runs. Omit this field to include all supported objects.
+
+  **Accepted values:** `workers`, `organizations`, `compensation_plans`, `payroll_inputs`, `absence_records`
+</ParamField>
+
+## Example Connector Configuration Payload
+
+The following JSON payload shows a complete connector configuration as submitted to the platform's Connectors API endpoint (`POST /v1/connectors`):
+
+```json
+{
+  "connector_type": "workday",
+  "display_name": "Workday Production",
+  "config": {
+    "tenant_url": "https://wd3.myworkday.com/yourcompany",
+    "isu_username": "ISU_PlatformSync",
+    "isu_password": "••••••••••••",
+    "sync_frequency": "0 * * * *",
+    "enabled_objects": [
+      "workers",
+      "organizations",
+      "compensation_plans",
+      "payroll_inputs",
+      "absence_records"
+    ]
+  },
+  "sync_directions": {
+    "workers": "bidirectional",
+    "organizations": "workday_to_platform",
+    "compensation_plans": "workday_to_platform",
+    "payroll_inputs": "platform_to_workday",
+    "absence_records": "workday_to_platform"
+  },
+  "initial_load_strategy": "full_sync"
+}
+```
+
+<Tip>
+  Store this payload as a version-controlled infrastructure template (e.g., in Terraform or a GitOps repo) so that connector configuration changes are auditable and repeatable across environments.
+</Tip>

@@ -1,0 +1,166 @@
+---
+title: "Compliance Reference: SOC 2, GDPR, HIPAA, and More"
+sidebarTitle: "Compliance"
+description: "Review the platform's SOC 2 Type II, ISO 27001, GDPR, HIPAA, and CCPA compliance posture, data residency options, and how to request compliance documentation."
+---
+
+Compliance is not a checkbox the platform completes once — it is an ongoing operational discipline. The platform maintains active certifications and attestations across multiple frameworks so that your organization can rely on it as a trusted component in your own compliance posture. Whether your obligation is demonstrating SOC 2 controls to enterprise customers, satisfying GDPR requirements for EU employee data flowing through Workday, or meeting ERISA requirements for Fidelity 401(k) data, this page tells you what the platform covers, what you still own, and how to obtain the documentation your auditors need.
+
+## Certifications and Standards
+
+<Accordion title="SOC 2 Type II">
+  **What it is:** SOC 2 Type II is an independent audit conducted by a licensed CPA firm that evaluates whether a service organization's controls for security, availability, processing integrity, confidentiality, and privacy are designed correctly and operating effectively over a defined observation period (typically 6–12 months).
+
+  **What it means for you:** A current SOC 2 Type II report gives you independent, third-party evidence that the platform's security controls are not just documented but actually functioning. You can include the report in your own vendor risk management program and share it with your customers or auditors as evidence of your supply chain controls. The observation period and the auditor's opinion letter are the key sections your auditors will want to review.
+
+  **Platform status:** SOC 2 Type II audit is performed annually. The current report covers the Trust Services Criteria for Security and Availability. The report is available under NDA to customers on Professional and Enterprise plans.
+
+  **How to request:** See the [Requesting Compliance Documentation](#requesting-compliance-documentation) section below.
+</Accordion>
+
+<Accordion title="ISO 27001">
+  **What it is:** ISO 27001 is an internationally recognized standard for information security management systems (ISMS). Certification requires an accredited third-party auditor to verify that the organization has implemented a structured, risk-based approach to managing information security across people, processes, and technology.
+
+  **What it means for you:** ISO 27001 certification demonstrates that the platform operates a formally governed ISMS with documented risk assessments, control objectives, and continuous improvement processes. For multinational organizations and enterprises operating under EU or UK regulatory frameworks, ISO 27001 certification is often a procurement requirement. The certificate and scope statement are publicly verifiable through the issuing certification body.
+
+  **Platform status:** ISO 27001 certified. Certification is renewed on a three-year cycle with annual surveillance audits.
+
+  **How to request:** The certificate and scope statement are available on request. The full ISMS documentation is available to Enterprise customers under NDA.
+</Accordion>
+
+<Accordion title="GDPR">
+  **What it is:** The General Data Protection Regulation (GDPR) is a European Union regulation that governs the collection, processing, storage, and transfer of personal data relating to individuals in the EU and EEA. It applies to any organization that processes EU personal data, regardless of where that organization is located.
+
+  **What it means for you:** When you use the platform to process personal data about EU individuals — for example, syncing Workday employee records for EU-based employees — the platform acts as a data processor on your behalf, and your organization acts as the data controller. This means you determine the purpose and legal basis for processing; the platform executes your instructions. The platform's Data Processing Agreement (DPA) formalizes these roles, documents the technical and organizational measures (TOMs) in place, and specifies the sub-processors the platform engages.
+
+  **Key GDPR features:**
+  - Data Processing Agreement (DPA) available for all customers
+  - EU data residency option ensures personal data is stored and processed within EU boundaries (see [Data Residency](#data-residency))
+  - Data subject request tooling for export and deletion (see [GDPR Data Subject Requests](#gdpr-data-subject-requests))
+  - Sub-processor list maintained and updated at [platform.example.com/sub-processors](https://platform.example.com/sub-processors)
+  - Standard Contractual Clauses (SCCs) included in the DPA for transfers outside the EEA
+
+  **How to request the DPA:** See the [Requesting Compliance Documentation](#requesting-compliance-documentation) section below.
+</Accordion>
+
+<Accordion title="HIPAA">
+  **What it is:** The Health Insurance Portability and Accountability Act (HIPAA) establishes standards for the protection of Protected Health Information (PHI) in the United States. Organizations that handle PHI as a business associate of a covered entity must sign a Business Associate Agreement (BAA) and implement required administrative, physical, and technical safeguards.
+
+  **What it means for you:** If your use case involves processing PHI through the platform — for example, integrating an HR system that contains health-related benefits data — the platform can enter into a BAA with your organization. Executing a BAA enables you to use the platform for HIPAA-covered workloads and documents the platform's obligations as a business associate.
+
+  **Important scope note:** HIPAA applicability depends on your specific data and use case. Not all integrations involve PHI. Consult your compliance or legal team to determine whether your use of the platform qualifies as PHI processing before relying on this coverage.
+
+  **Platform status:** BAA available to Enterprise plan customers. HIPAA-eligible workloads must be deployed in the US data residency region.
+
+  **How to request the BAA:** Contact your account manager or email **compliance@platform.example.com** with the subject line `BAA Request`.
+</Accordion>
+
+<Accordion title="CCPA">
+  **What it is:** The California Consumer Privacy Act (CCPA), as amended by the California Privacy Rights Act (CPRA), grants California residents rights over their personal information including the right to know, the right to delete, the right to opt out of sale or sharing, and the right to non-discrimination. Businesses subject to CCPA that use service providers to process California residents' personal information must have a written service provider agreement in place.
+
+  **What it means for you:** The platform's Data Processing Agreement (DPA) includes CCPA service provider terms. As a service provider, the platform processes personal information only for the purposes you specify and does not sell or share that information with third parties for their own commercial purposes.
+
+  **Key CCPA features:**
+  - Service provider terms included in the standard DPA
+  - Consumer data deletion requests supported via the data subject request workflow
+  - Consumer data export requests supported via the data subject request workflow
+
+  **How to request:** The DPA with CCPA service provider terms is the same document as the GDPR DPA. Request it through the process described below.
+</Accordion>
+
+## Requesting Compliance Documentation
+
+The following compliance documents are available to customers upon request. Most documents are provided under a non-disclosure agreement (NDA) where noted.
+
+| Document | Available To | NDA Required |
+|---|---|---|
+| SOC 2 Type II Report | Professional, Enterprise | Yes |
+| ISO 27001 Certificate | All plans | No |
+| ISO 27001 Scope Statement | All plans | No |
+| Data Processing Agreement (DPA) | All plans | No |
+| Business Associate Agreement (BAA) | Enterprise | No |
+| Penetration Test Executive Summary | Enterprise | Yes |
+| Sub-processor List | All plans | No |
+| Standard Contractual Clauses (SCCs) | All plans | No |
+
+To request any of these documents, contact your account manager or email **compliance@platform.example.com** with the subject line matching the document you need (e.g., `SOC 2 Report Request`). Include your organization name, the email address associated with your platform account, and the intended use (e.g., vendor risk assessment, customer due diligence).
+
+<Note>
+  For time-sensitive compliance requests — such as a customer audit with a hard deadline — flag your request as urgent in the email subject line. The compliance team targets a two-business-day turnaround for standard requests and a same-business-day turnaround for urgent requests from Enterprise customers.
+</Note>
+
+## Data Residency
+
+You can choose the geographic region where your tenant's data is stored and processed. Data residency selection is made during initial tenant setup and can be changed by submitting a data migration request to your account manager.
+
+| Region | Coverage | HIPAA Eligible |
+|---|---|---|
+| United States (US) | Data stored and processed in AWS `us-east-1` and `us-west-2` | Yes |
+| European Union (EU) | Data stored and processed in AWS `eu-west-1` (Ireland) and `eu-central-1` (Frankfurt) | No |
+| Asia-Pacific (APAC) | Data stored and processed in AWS `ap-southeast-1` (Singapore) and `ap-northeast-1` (Tokyo) | No |
+
+<Info>
+  Selecting EU data residency ensures that personal data processed by the platform — including data from Workday integrations containing EU employee records — does not leave EU boundaries. This is relevant to your GDPR obligation to restrict cross-border transfers. The EU region satisfies the GDPR adequacy requirements without requiring additional transfer mechanisms beyond what is included in the DPA.
+</Info>
+
+## GDPR Data Subject Requests
+
+Under GDPR (and analogous rights under CCPA), individuals have the right to request access to their personal data or deletion of their personal data. As the data controller, your organization is responsible for receiving, verifying, and responding to data subject requests. The platform provides tooling to help you execute these requests efficiently.
+
+### Supported Request Types
+
+| Request Type | What the Platform Supports |
+|---|---|
+| **Data Export (Right of Access)** | Export all personal data associated with a specific individual that is stored in the platform, including integration payloads containing that individual's data and any profile information |
+| **Data Deletion (Right to Erasure)** | Delete all personal data associated with a specific individual from active storage; deletion cascades to sync history and integration payloads |
+
+### How to Submit a Data Subject Request
+
+<Steps>
+  <Step title="Verify the subject's identity">
+    Before submitting a request to the platform, your organization must verify the identity of the individual making the request. The platform relies on your confirmation that identity verification has been completed — it does not perform verification on your behalf.
+  </Step>
+  <Step title="Navigate to Data Subject Requests">
+    In the Admin Console, navigate to **Settings → Privacy → Data Subject Requests**. This section requires the `Admin` role.
+  </Step>
+  <Step title="Create a new request">
+    Click **New Request**. Select the request type (Export or Deletion). Enter the individual's email address or employee ID as it appears in your connected systems.
+  </Step>
+  <Step title="Review the data scope">
+    The platform displays a preview of the data it found associated with the identifier you provided, including which integrations contributed data and the date range covered. Review this scope before confirming.
+  </Step>
+  <Step title="Submit and track">
+    Click **Submit Request**. Export requests generate a downloadable archive (JSON format) within 72 hours. Deletion requests are processed within 30 days. You can track the status of all requests under **Settings → Privacy → Data Subject Requests → Request History**.
+  </Step>
+</Steps>
+
+## Regulatory Considerations for Specific Integrations
+
+Some integrations carry additional regulatory considerations beyond the platform's baseline compliance posture. Review these carefully when deploying the relevant connectors.
+
+<Accordion title="Fidelity Integration — ERISA and 401(k) Data">
+  The Fidelity connector synchronizes retirement plan contribution data, account balances, and participant enrollment information. This data is subject to the Employee Retirement Income Security Act (ERISA), which imposes fiduciary duties on plan sponsors and administrators related to the safeguarding of plan participant data.
+
+  **Your responsibilities when using the Fidelity connector:**
+
+  - Ensure that individuals with access to Fidelity integration data in the platform (via `Admin` or `Integration Manager` roles) are authorized to access plan participant information under your plan governance documents
+  - Limit access to Fidelity sync logs and payloads to personnel with a legitimate need; use the `Viewer` role for monitoring-only personnel
+  - If you experience a data incident involving Fidelity plan participant data, ERISA may require notification to affected participants and potentially the Department of Labor — consult your ERISA counsel on breach notification obligations
+  - Retain Fidelity sync records in accordance with ERISA's record retention requirements (generally six years from the date of filing the related plan document)
+
+  The platform's audit logs and configurable retention policies (up to 7 years on Enterprise) are designed to support ERISA record retention requirements.
+</Accordion>
+
+<Accordion title="Workday Integration — EU Employee Data and GDPR">
+  The Workday connector frequently processes personal data about EU-based employees, including names, contact information, employment records, compensation data, and organizational hierarchy. This data falls squarely within GDPR's definition of personal data, and its processing requires a lawful basis (typically the performance of an employment contract or a legitimate interests assessment).
+
+  **Your responsibilities when using the Workday connector with EU employee data:**
+
+  - Ensure you have selected EU data residency for your platform tenant, or that cross-border transfer mechanisms (SCCs in your DPA) are in place if you are using US or APAC residency
+  - Document the lawful basis for processing employee personal data through the Workday integration in your Records of Processing Activities (RoPA)
+  - Ensure your Workday privacy notice disclosed to employees accurately reflects that their data may be processed by third-party service providers including the integration platform
+  - When an EU employee submits a data subject request (erasure or access), use the platform's Data Subject Request workflow to locate and act on data stored in integration payloads
+  - Review the platform's sub-processor list to ensure it aligns with the sub-processors disclosed in your employee privacy notices
+
+  The platform's EU data residency region, DPA with SCCs, and data subject request tooling are specifically designed to support these Workday/GDPR obligations.
+</Accordion>

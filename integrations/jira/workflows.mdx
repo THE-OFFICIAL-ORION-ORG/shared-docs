@@ -1,0 +1,156 @@
+---
+title: "Jira Workflow Sync: Map Statuses and Automate Transitions"
+sidebarTitle: "Workflows"
+description: "Map Jira issue statuses to platform workflow states, configure custom transitions, and enable real-time webhook-driven sync for both directions."
+---
+
+Workflow sync translates Jira issue statuses into platform workflow states — and vice versa — so that a status change on either side of the integration is automatically reflected on the other. This two-way mapping eliminates the need for engineers to manually update issue statuses in two systems and gives your operations team a single, authoritative view of where every piece of work stands. You configure the mapping once in the Admin Console, and the platform enforces it on every subsequent issue transition.
+
+## How Workflow Sync Works
+
+When an issue status changes in Jira — whether by a developer moving a card on a board or an automated Jira rule firing — the platform receives that event via a Jira webhook and maps the incoming status to the corresponding platform workflow state. When a platform workflow state changes (for example, a deployment pipeline marks a work item `completed`), the platform calls the Jira REST API to execute the matching transition on the linked issue.
+
+Both directions run asynchronously. Transition failures are retried with exponential back-off and surfaced as alerts in the Admin Console under **Integrations → Jira → Sync Errors**.
+
+## Default Status Mapping
+
+The platform ships with a sensible default mapping that covers the standard Jira workflow statuses. You can override any entry or add new rows for custom statuses.
+
+| Jira Status | Platform State | Notes |
+|---|---|---|
+| `To Do` | `pending` | Applied to newly created issues before work begins |
+| `In Progress` | `active` | Triggered when a developer starts work |
+| `In Review` | `active` | Maps to the same `active` state; distinguishable via the `sub_state` field |
+| `Blocked` | `on_hold` | Pauses dependent platform automations |
+| `Done` | `completed` | Marks the platform work item closed and triggers downstream completions |
+| `Cancelled` | `cancelled` | Prevents further transitions; use with caution in bidirectional flows |
+| `Reopened` | `active` | Returns a previously closed item to active state |
+
+<Info>
+  The `sub_state` field on the platform work item gives you finer granularity within a top-level state. For example, both `In Progress` and `In Review` map to `active`, but you can query `sub_state = "in_review"` to filter issues that are awaiting code review.
+</Info>
+
+## Configuring Custom Workflow Mappings
+
+If your Jira projects use custom statuses — such as `Waiting for Customer`, `Ready for QA`, or `Pending Deployment` — you need to add explicit mappings in the Admin Console.
+
+<Steps>
+  <Step title="Open the Workflow Mapping Editor">
+    In the platform Admin Console, navigate to **Integrations → Jira → Workflow Mappings**. You will see the default mapping table pre-populated with the standard statuses above.
+  </Step>
+
+  <Step title="Add a Custom Status Row">
+    Click **Add Mapping**. In the **Jira Status** field, type the exact status name as it appears in Jira (case-sensitive). In the **Platform State** dropdown, choose the closest matching state. Optionally, enter a value in **Sub-state Label** to make the mapping queryable at a granular level.
+  </Step>
+
+  <Step title="Set the Mapping Scope">
+    By default, new mappings apply globally to all synced projects. To restrict a mapping to a specific project, click **Scoped** and select the project key from the dropdown. Scoped mappings take precedence over global mappings for the specified project.
+  </Step>
+
+  <Step title="Save and Validate">
+    Click **Save Mappings**. The platform immediately validates that each Jira status you entered exists in the connected instance. Any unrecognized status names are flagged in red — correct the spelling and save again. Once validated, the new mappings apply to all future transitions; historical issues are not retroactively re-mapped.
+  </Step>
+</Steps>
+
+## Transition Triggers
+
+Transitions can be initiated from either side of the integration.
+
+<AccordionGroup>
+  <Accordion title="Platform Event → Jira Transition">
+    The following platform events automatically trigger a Jira status transition:
+
+    - **Work item state change** — when a platform user or automation updates the state of a linked work item, the platform calls `POST /rest/api/3/issue/{issueKey}/transitions` with the matching transition ID.
+    - **Deployment pipeline completion** — if a pipeline is linked to an issue, a successful deployment moves the issue to `Done`. A failed deployment moves it to `Blocked`.
+    - **Automated workflow rule** — any platform workflow rule that changes a work item state can optionally propagate the transition to Jira. Toggle **Sync to Jira** on the rule's action card.
+
+    The platform resolves the correct Jira transition ID dynamically at runtime, so renaming transitions in Jira does not break the integration as long as the destination status remains the same.
+  </Accordion>
+
+  <Accordion title="Jira Event → Platform State Change">
+    The following Jira events trigger a platform state update:
+
+    - **Issue status transition** — any status change on a synced issue, whether performed by a user or a Jira automation rule, fires a `jira:issue_updated` webhook event that the platform processes within seconds.
+    - **Issue creation** — a new issue in a synced project creates a linked platform work item in the `pending` state.
+    - **Issue deletion** — a deleted Jira issue marks the platform work item `cancelled` and detaches the sync link. The work item is not deleted from the platform.
+    - **Sprint start / completion** — if sprint sync is enabled, starting a Jira sprint moves all `To Do` issues in the sprint to `active`; completing a sprint marks any remaining `In Progress` issues `on_hold`.
+  </Accordion>
+</AccordionGroup>
+
+## Webhook-Based Real-Time Updates
+
+The platform subscribes to Jira webhooks during the initial connector setup to receive instant status change notifications. For Jira Cloud, the platform registers a system webhook via the Atlassian Connect framework. For Jira Data Center, the platform calls `POST /rest/webhooks/1.0/webhook` to register a webhook pointing to the platform's inbound event endpoint.
+
+When Jira delivers a webhook event, the platform:
+
+1. Validates the payload signature using the shared secret established during setup.
+2. Extracts the issue key, transition details, and changed fields.
+3. Looks up the linked platform work item and applies the mapped state transition.
+4. Records the event in the audit log with a timestamp and source attribution.
+
+If a webhook delivery fails (for example, due to a transient network error), Jira retries delivery up to three times. The platform also runs a five-minute polling job as a fallback to catch any events missed during an outage.
+
+### Example Jira Webhook Payload
+
+The following is a representative `jira:issue_updated` webhook payload delivered by Jira when an issue transitions to `In Progress`:
+
+```json
+{
+  "timestamp": 1713200400000,
+  "webhookEvent": "jira:issue_updated",
+  "issue_event_type_name": "issue_generic",
+  "user": {
+    "accountId": "5b10ac8d82e05b22cc7d4ef5",
+    "displayName": "Alex Rivera",
+    "emailAddress": "alex.rivera@your-org.com"
+  },
+  "issue": {
+    "id": "10042",
+    "key": "PLAT-204",
+    "fields": {
+      "summary": "Implement OAuth2 token refresh logic",
+      "issuetype": {
+        "name": "Story"
+      },
+      "project": {
+        "key": "PLAT",
+        "name": "Platform Engineering"
+      },
+      "status": {
+        "id": "3",
+        "name": "In Progress"
+      },
+      "assignee": {
+        "accountId": "5b10ac8d82e05b22cc7d4ef5",
+        "displayName": "Alex Rivera"
+      },
+      "priority": {
+        "name": "High"
+      }
+    }
+  },
+  "changelog": {
+    "id": "10204",
+    "items": [
+      {
+        "field": "status",
+        "fieldtype": "jira",
+        "from": "10000",
+        "fromString": "To Do",
+        "to": "3",
+        "toString": "In Progress"
+      }
+    ]
+  }
+}
+```
+
+The platform uses the `changelog.items` array to detect the status change and the `issue.key` field to look up the linked work item. All other fields are stored in the platform's event log for audit and debugging purposes.
+
+<Warning>
+  **Avoid circular workflow loops.** A circular loop occurs when a platform state change triggers a Jira transition, which fires a webhook back to the platform, which triggers another state change, and so on. To prevent this, the platform attaches a `X-Platform-Sync-Origin` header to every outbound Jira API call. When the platform receives a webhook event, it checks for this header and skips processing if the event was self-originated. Do not strip or proxy this header — doing so will cause infinite transition loops that can exhaust your Jira API rate limit within minutes.
+</Warning>
+
+<Tip>
+  Before rolling out custom workflow mappings to production projects, test them in a dedicated Jira sandbox project. Create a project with the same custom statuses as your production board, sync only that project in the platform (using the `projects` field in the connector config), and manually walk through every transition path. This lets you catch mis-mapped statuses and missing transitions without affecting live work items.
+</Tip>

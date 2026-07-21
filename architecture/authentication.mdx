@@ -1,0 +1,269 @@
+---
+title: "Authenticate with the Integration & Security Platform"
+sidebarTitle: "Authentication"
+description: "Learn how to generate API keys and configure OAuth 2.0 clients to authenticate your requests to the Integration & Security Platform."
+---
+
+The Integration & Security Platform supports two authentication methods: **API keys** for direct server-to-server integrations and internal tooling, and **OAuth 2.0** (client credentials grant) for third-party applications that need delegated access. Both methods are managed from the Admin Console, and both transmit credentials exclusively over TLS 1.2 or higher — the platform rejects all plaintext HTTP connections at the network edge. Choose the method that matches your use case, following the guidance below.
+
+## Supported Authentication Methods
+
+<Tabs>
+  <Tab title="API Keys">
+    API keys are long-lived, opaque tokens scoped to a specific set of permissions. They are the simplest way to authenticate when you control both sides of the integration — for example, a backend service calling the platform API directly.
+
+    ### Generate an API Key
+
+    <Steps>
+      <Step title="Open API Key Settings">
+        Log in to the Admin Console and navigate to **Settings → API Keys**. You need the `admin` or `developer` role to create API keys.
+      </Step>
+      <Step title="Create a New Key">
+        Click **New API Key**. Enter a descriptive name (e.g., `workday-sync-prod`), select the permission scopes you need, and set an optional expiry date.
+
+        Available permission scopes:
+
+        | Scope | Access Granted |
+        |---|---|
+        | `integrations:read` | View connector configuration and run logs |
+        | `integrations:write` | Create, update, and delete connectors and sync jobs |
+        | `data:read` | Read records from the data pipeline |
+        | `data:write` | Trigger syncs and write records |
+        | `admin:read` | View users, roles, and audit logs |
+        | `admin:write` | Manage users, roles, and platform settings |
+      </Step>
+      <Step title="Copy and Store the Key Securely">
+        After clicking **Create**, the Admin Console displays your API key exactly once. Copy it immediately and store it in a secrets manager (e.g., AWS Secrets Manager, HashiCorp Vault, or Azure Key Vault). The platform stores only a hashed representation of the key and cannot display it again.
+      </Step>
+    </Steps>
+
+    <Warning>
+      Never commit API keys to source control or include them in client-side code. If a key is compromised, revoke it immediately from **Settings → API Keys** and generate a replacement.
+    </Warning>
+
+    ### Authenticate API Requests with an API Key
+
+    Pass your API key in the `Authorization` header using the `ApiKey` scheme on every request.
+
+    ```http
+    GET /api/v1/integrations HTTP/1.1
+    Host: api.platform.example.com
+    Authorization: ApiKey sk_live_4f8a2b1c9e3d7f6a0b5c8e2d
+    Content-Type: application/json
+    ```
+
+    **cURL example:**
+
+    ```bash
+    curl -X GET "https://api.platform.example.com/api/v1/integrations" \
+      -H "Authorization: ApiKey sk_live_4f8a2b1c9e3d7f6a0b5c8e2d" \
+      -H "Content-Type: application/json"
+    ```
+
+    **Python example:**
+
+    ```python
+    import requests
+
+    headers = {
+        "Authorization": "ApiKey sk_live_4f8a2b1c9e3d7f6a0b5c8e2d",
+        "Content-Type": "application/json",
+    }
+
+    response = requests.get(
+        "https://api.platform.example.com/api/v1/integrations",
+        headers=headers,
+    )
+    response.raise_for_status()
+    print(response.json())
+    ```
+
+    ### Token Expiry and Rotation
+
+    API keys do not expire by default unless you set an expiry date at creation time. To enforce regular rotation:
+
+    1. Create a new key with the same scopes as the key you are replacing.
+    2. Update all services that use the old key to reference the new key.
+    3. Verify that no requests are being made with the old key (check **Settings → API Keys → Usage**).
+    4. Revoke the old key from the Admin Console.
+
+    <Tip>
+      Set calendar reminders or use your CI/CD pipeline to automate key rotation on a 90-day cycle. Short-lived keys with explicit expiry dates are strongly recommended for production workloads.
+    </Tip>
+  </Tab>
+
+  <Tab title="OAuth 2.0">
+    OAuth 2.0 (client credentials grant) is the recommended method when a third-party application or service needs to access the platform on behalf of your organization. This flow does not involve a user login — the client application exchanges its client credentials for a short-lived access token.
+
+    ### Register an OAuth Client
+
+    <Steps>
+      <Step title="Open OAuth Client Settings">
+        In the Admin Console, navigate to **Settings → OAuth Clients**. You need the `admin` role to register clients.
+      </Step>
+      <Step title="Create a New Client">
+        Click **New OAuth Client**. Provide a name (e.g., `jira-sync-service`), select the permission scopes, and confirm the grant type as **Client Credentials**. The console generates a `client_id` and `client_secret` for you.
+      </Step>
+      <Step title="Store Client Credentials Securely">
+        Copy both the `client_id` and `client_secret` immediately. Like API keys, the `client_secret` is shown only once. Store both values in your secrets manager.
+      </Step>
+    </Steps>
+
+    ### Request an Access Token
+
+    Exchange your client credentials for a bearer token by posting to the token endpoint.
+
+    **Token endpoint:**
+    ```
+    POST https://auth.platform.example.com/oauth2/token
+    ```
+
+    **Request:**
+
+    ```http
+    POST /oauth2/token HTTP/1.1
+    Host: auth.platform.example.com
+    Content-Type: application/x-www-form-urlencoded
+
+    grant_type=client_credentials
+    &client_id=cli_7a3f2c1b9e4d
+    &client_secret=sec_9b2e1d4f7a3c8b5e
+    &scope=integrations:read%20data:write
+    ```
+
+    **cURL example:**
+
+    ```bash
+    curl -X POST "https://auth.platform.example.com/oauth2/token" \
+      -H "Content-Type: application/x-www-form-urlencoded" \
+      -d "grant_type=client_credentials" \
+      -d "client_id=cli_7a3f2c1b9e4d" \
+      -d "client_secret=sec_9b2e1d4f7a3c8b5e" \
+      -d "scope=integrations:read data:write"
+    ```
+
+    **Successful response:**
+
+    ```json
+    {
+      "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "token_type": "Bearer",
+      "expires_in": 3600,
+      "scope": "integrations:read data:write"
+    }
+    ```
+
+    ### Authenticate API Requests with a Bearer Token
+
+    Include the access token in the `Authorization` header using the `Bearer` scheme.
+
+    ```http
+    GET /api/v1/integrations HTTP/1.1
+    Host: api.platform.example.com
+    Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
+    Content-Type: application/json
+    ```
+
+    **Python example:**
+
+    ```python
+    import requests
+
+    # Step 1: Obtain access token
+    token_response = requests.post(
+        "https://auth.platform.example.com/oauth2/token",
+        data={
+            "grant_type": "client_credentials",
+            "client_id": "cli_7a3f2c1b9e4d",
+            "client_secret": "sec_9b2e1d4f7a3c8b5e",
+            "scope": "integrations:read data:write",
+        },
+    )
+    token_response.raise_for_status()
+    access_token = token_response.json()["access_token"]
+
+    # Step 2: Use the token in subsequent requests
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    response = requests.get(
+        "https://api.platform.example.com/api/v1/integrations",
+        headers=headers,
+    )
+    response.raise_for_status()
+    print(response.json())
+    ```
+
+    ### Token Expiry and Rotation
+
+    Access tokens issued via the client credentials grant expire after **3600 seconds (1 hour)**. Your application must request a new token before the current one expires to avoid `401 Unauthorized` errors.
+
+    The recommended pattern is to cache the token and proactively refresh it when fewer than 60 seconds remain before expiry, rather than waiting for a `401` response and then retrying.
+
+    ```python
+    import time
+
+    token_cache = {"access_token": None, "expires_at": 0}
+
+    def get_valid_token():
+        if time.time() < token_cache["expires_at"] - 60:
+            return token_cache["access_token"]
+
+        response = requests.post(
+            "https://auth.platform.example.com/oauth2/token",
+            data={
+                "grant_type": "client_credentials",
+                "client_id": "cli_7a3f2c1b9e4d",
+                "client_secret": "sec_9b2e1d4f7a3c8b5e",
+                "scope": "integrations:read data:write",
+            },
+        )
+        response.raise_for_status()
+        data = response.json()
+        token_cache["access_token"] = data["access_token"]
+        token_cache["expires_at"] = time.time() + data["expires_in"]
+        return token_cache["access_token"]
+    ```
+
+    <Note>
+      Client secrets do not expire automatically, but you can rotate them from **Settings → OAuth Clients → [Client] → Rotate Secret**. The old secret remains valid for a 15-minute grace period after rotation so you can update your services without downtime.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Common Authentication Errors
+
+Use this reference to quickly diagnose authentication failures.
+
+<AccordionGroup>
+  <Accordion title="401 Unauthorized — Invalid or missing credentials">
+    The `Authorization` header is absent, malformed, or contains an unrecognized key or token.
+
+    **Check:**
+    - The header is present on every request (credentials are not cached unexpectedly).
+    - The `ApiKey` or `Bearer` scheme prefix matches the credential type you are using.
+    - The key or token has not been revoked in the Admin Console.
+  </Accordion>
+  <Accordion title="401 Unauthorized — Token expired">
+    An OAuth 2.0 access token was used after its `expires_in` window elapsed.
+
+    **Fix:** Implement proactive token refresh (see the Python example above). Do not reuse tokens across application restarts without checking the expiry time.
+  </Accordion>
+  <Accordion title="403 Forbidden — Insufficient scope">
+    The credential is valid, but it does not have permission to perform the requested action.
+
+    **Fix:** Review the scopes assigned to the API key or OAuth client in the Admin Console and add the missing scope. If you cannot modify the credential, ask an administrator to update it.
+  </Accordion>
+  <Accordion title="403 Forbidden — IP not in allowlist">
+    Your organization has configured an IP allowlist under **Settings → Security → IP Allowlist**, and the request originated from an address not on that list.
+
+    **Fix:** Add the originating IP address or CIDR range to the allowlist, or route your requests through an approved egress address.
+  </Accordion>
+  <Accordion title="429 Too Many Requests — Rate limit exceeded">
+    Your credential has exceeded the request rate limit. The response includes a `Retry-After` header indicating how many seconds to wait before retrying.
+
+    **Fix:** Implement exponential backoff and honor the `Retry-After` header. If you consistently hit rate limits, contact support to discuss a higher limit tier.
+  </Accordion>
+</AccordionGroup>

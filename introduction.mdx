@@ -1,0 +1,53 @@
+---
+title: "Integration & Security Platform: Enterprise Connectivity Hub"
+sidebarTitle: "Introduction"
+description: "Welcome to the Integration & Security Platform — your central hub for connecting Workday, Jira, and Fidelity with enterprise-grade security and compliance built in."
+---
+
+The Integration & Security Platform gives your organization a single, governed layer for connecting enterprise systems. Whether you're syncing employee records from Workday, managing project workflows in Jira, or reconciling financial data from Fidelity, the platform handles data movement, transformation, and security controls so your teams can focus on outcomes rather than infrastructure. Every integration runs through a hardened pipeline with audit logging, role-based access, and compliance reporting baked in from the start.
+
+## Explore the Platform
+
+<CardGroup cols={2}>
+  <Card title="Architecture Overview" icon="sitemap" href="/architecture/overview">
+    Understand the platform's core components, data flow, and key concepts before you build.
+  </Card>
+  <Card title="Workday Integration" icon="briefcase" href="/integrations/workday/overview">
+    Connect HR, payroll, and workforce data from Workday into your enterprise ecosystem.
+  </Card>
+  <Card title="Jira Integration" icon="ticket" href="/integrations/jira/overview">
+    Sync project issues, sprints, and workflows between Jira and your other business systems.
+  </Card>
+  <Card title="Fidelity Integration" icon="building-columns" href="/integrations/fidelity/overview">
+    Pull financial accounts, benefit elections, and transaction data from Fidelity securely.
+  </Card>
+  <Card title="Security & Compliance" icon="shield-halved" href="/security/overview">
+    Review the platform's security controls, data handling policies, and compliance certifications.
+  </Card>
+  <Card title="Troubleshooting" icon="wrench" href="/support/troubleshooting">
+    Diagnose common integration errors, review error codes, and find step-by-step resolution guides.
+  </Card>
+</CardGroup>
+
+## Get Started in Four Steps
+
+Follow this sequence to go from zero to a running integration as quickly as possible.
+
+<Steps>
+  <Step title="Provision Your Account and Set Up the Admin Console">
+    Log in to the Admin Console with the credentials your administrator provided. Navigate to **Settings → Organization** to confirm your tenant ID, configure your timezone, and invite team members with appropriate roles.
+  </Step>
+  <Step title="Generate API Credentials">
+    Go to **Settings → API Keys** and create a scoped API key for your first integration. Store the key in your secrets manager — it is displayed only once. For OAuth 2.0-based connectors, register a client application under **Settings → OAuth Clients** instead.
+  </Step>
+  <Step title="Configure Your First Connector">
+    Navigate to **Integrations** and select the system you want to connect (Workday, Jira, or Fidelity). Enter your credentials, map the relevant fields, and choose a sync mode — real-time webhooks or a scheduled batch job.
+  </Step>
+  <Step title="Run a Test Sync and Validate Data">
+    Trigger a manual sync from the connector detail page and inspect the run log for errors or field-mapping warnings. Once the test sync completes cleanly, enable the connector for production traffic.
+  </Step>
+</Steps>
+
+<Tip>
+  If you are evaluating the platform for the first time, start with the [Architecture Overview](/architecture/overview) to understand how data flows before configuring your first connector.
+</Tip>

@@ -1,0 +1,78 @@
+{
+  "projectType": "saas",
+  "projectName": "Integration & Security Platform",
+  "projectDescription": "A comprehensive platform for enterprise integrations with Workday, Jira, and Fidelity, with built-in security and compliance controls.",
+  "theme": "maple",
+  "primaryColor": "#ef7025",
+  "lightColor": "#eec9bc",
+  "darkColor": "#4fa1ab",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "introduction",
+              "architecture/overview",
+              "architecture/data-flow",
+              "architecture/authentication"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/workday/overview",
+              "integrations/workday/setup",
+              "integrations/workday/field-mapping",
+              "integrations/jira/overview",
+              "integrations/jira/setup",
+              "integrations/jira/workflows",
+              "integrations/fidelity/overview",
+              "integrations/fidelity/setup",
+              "integrations/fidelity/data-sync"
+            ]
+          },
+          {
+            "group": "Security & Compliance",
+            "pages": [
+              "security/overview",
+              "security/data-encryption",
+              "security/access-control",
+              "security/audit-logs",
+              "security/compliance"
+            ]
+          },
+          {
+            "group": "Troubleshooting",
+            "pages": [
+              "support/troubleshooting",
+              "support/error-reference",
+              "support/faq"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Workday HCM and payroll integration",
+    "Jira project and issue sync",
+    "Fidelity financial data integration",
+    "End-to-end data encryption",
+    "Role-based access control (RBAC)",
+    "Audit logging and compliance reporting",
+    "Real-time data synchronization",
+    "Configurable field mapping",
+    "OAuth 2.0 and API key authentication"
+  ],
+  "publicApiSurface": [
+    "Integration configuration endpoints",
+    "Field mapping API",
+    "Sync status and logs API",
+    "Audit log export",
+    "Webhook event subscriptions",
+    "Authentication and token management"
+  ]
+}

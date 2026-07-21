@@ -1,0 +1,204 @@
+---
+title: "Frequently Asked Questions: Integration & Security Platform"
+sidebarTitle: "FAQ"
+description: "Answers to frequently asked questions about supported integrations, security, data handling, Workday, Jira, Fidelity, and platform support options."
+---
+
+This page collects the questions most commonly asked by administrators, security teams, and developers working with the Integration & Security Platform. If you cannot find what you are looking for here, check the [Troubleshooting Guide](/support/troubleshooting) and [Error Reference](/support/error-reference), or reach out to support directly using the contact information at the bottom of this page.
+
+---
+
+## General
+
+<Accordion title="What integrations does the platform support?">
+  The platform currently provides certified connectors for **Workday** (HCM, Payroll, and Recruiting modules), **Jira** (Cloud and Data Center, including Jira Software and Jira Service Management), and **Fidelity** (401(k) plan administration via the Plan Sponsor Webstation API).
+
+  Beyond these three flagship connectors, the platform includes a **Generic REST Connector** and a **Generic SFTP Connector** that allow you to build custom integrations with any system that exposes an HTTP API or SFTP endpoint. Custom connectors built on these foundations receive the same security controls, audit logging, and sync orchestration as the certified connectors.
+
+  The product roadmap includes certified connectors for ServiceNow, Salesforce, ADP Workforce Now, and Workiva. Contact your account manager to request early access to connectors currently in preview.
+</Accordion>
+
+<Accordion title="What is the maximum sync frequency?">
+  Sync frequency depends on your plan tier:
+
+  | Plan | Minimum Sync Interval | Real-Time (Webhook) |
+  |---|---|---|
+  | Starter | 4 hours | No |
+  | Professional | 15 minutes | Yes |
+  | Enterprise | 1 minute | Yes |
+
+  Real-time sync is available on Professional and Enterprise plans and is driven by webhook events pushed by the source system. For systems that do not support outbound webhooks, the platform polls at the configured interval.
+
+  <Note>
+    Setting a very short polling interval (1–5 minutes) for large datasets can consume API quota quickly on the connected system. Review the rate limits of your target system before configuring sub-15-minute intervals, and enable **Adaptive Throttling** under **Integrations → [Integration] → Advanced** to prevent rate-limit errors.
+  </Note>
+</Accordion>
+
+<Accordion title="Does the platform support sandbox or test environments?">
+  Yes. Every integration supports a **Sandbox** environment configuration alongside Production. Sandbox credentials and endpoints are stored separately, and data written in Sandbox mode is never routed to Production connectors. You can toggle between environments using the environment selector at the top of the Admin Console.
+
+  Sandbox environments are available on all plan tiers. For Fidelity integrations, the platform connects to Fidelity's **UAT (User Acceptance Testing)** environment when Sandbox mode is active. For Workday, the platform targets your Workday **Implementation (IMPL)** tenant. For Jira, you can point Sandbox at a separate Jira Cloud site or a Jira Data Center instance dedicated to testing.
+</Accordion>
+
+---
+
+## Workday
+
+<Accordion title="Can I sync to multiple Workday tenants?">
+  Yes. The platform supports multiple Workday tenant connections within a single account. Each tenant is configured as a separate integration instance under **Integrations → Workday → Add New**. You assign distinct ISU credentials and tenant URLs to each instance, and sync jobs are scoped to individual instances.
+
+  This is commonly used by organizations that maintain separate Workday tenants for different business units, subsidiaries, or geographic regions, and need to consolidate or cross-sync data between them via the platform.
+</Accordion>
+
+<Accordion title="Are Workday payroll runs triggered by the platform?">
+  No. The platform does not initiate or control Workday payroll run execution. The Workday connector reads payroll output data (such as earnings, deductions, and net pay results) after a payroll run has been completed in Workday, and forwards that data downstream — for example, to Fidelity for contribution submissions.
+
+  Initiating payroll runs requires human authorization within Workday's own business process framework as a deliberate safety boundary. If you need to automate the pre-run checklist or post-run distribution pipeline, you can use the platform's **Workflow Automation** feature to orchestrate the steps around a payroll run without triggering the run itself.
+</Accordion>
+
+<Accordion title="What Workday API version does the platform use?">
+  The platform targets the **Workday REST API v1** for modern integrations (employee profiles, custom reports, and business process data). For integrations requiring access to modules only available over SOAP, the platform uses **Workday Web Services (WWS) API version 39.1** or higher.
+
+  The specific API version used by each connector is visible in **Integrations → Workday → Settings → API Version**. You can pin an integration to a specific WWS version if your Workday tenant has not yet been upgraded, though Workday versions older than 36.0 are no longer supported by the platform.
+</Accordion>
+
+---
+
+## Jira
+
+<Accordion title="Does the integration support Jira Service Management?">
+  Yes. The Jira connector supports both **Jira Software** and **Jira Service Management** (formerly Jira Service Desk) on Jira Cloud and Jira Data Center. Jira Service Management-specific objects — including **service requests**, **incidents**, **problems**, **changes**, and **SLA metrics** — are available as sync-able entity types in the field mapping editor.
+
+  When connecting to a Jira Service Management project, ensure the integration service account has the **Service Desk Team** role (or **Agents** group membership) for that project, in addition to the standard **Browse Projects** permission. Without the agent role, the API will return a `403` for request type and SLA fields.
+</Accordion>
+
+<Accordion title="Can I sync between multiple Jira instances?">
+  Yes. You can connect the platform to multiple Jira instances simultaneously. Each instance is registered as a separate connector under **Integrations → Jira → Add New**, with its own credentials and base URL. Once multiple Jira instances are connected, you can create sync pipelines that read from one Jira instance and write to another — for example, mirroring critical production incidents from a client-facing Jira Cloud site to an internal Jira Data Center instance.
+
+  Cross-instance sync requires that the field schemas and issue type names are compatible or that you define explicit field mapping transformations to bridge any schema differences.
+</Accordion>
+
+<Accordion title="How are Jira custom fields handled?">
+  Jira custom fields are mapped using their internal field IDs (e.g., `customfield_10042`) rather than their display names, because display names are not unique across Jira instances. The platform's **Field Discovery** tool (available under **Integrations → Jira → Field Mappings → Discover Fields**) queries the Jira API and returns all available fields with their IDs, types, and display names, so you do not need to look up field IDs manually.
+
+  Custom fields of the following types are fully supported: Text (single-line and multi-line), Number, Date, DateTime, Dropdown (single-select), Multi-select, Checkbox, URL, and User (by account ID). Complex types such as **Cascading Select** and **Team** fields have limited support — contact support for the current compatibility status of these types.
+
+  <Tip>
+    If a custom field stops syncing after a Jira project reconfiguration, the most likely cause is that the field was removed from the project's screen scheme. A field that is not on the issue's edit screen is silently ignored by the Jira API, even if it is technically associated with the project. Check **Project Settings → Screens** in Jira to confirm the field is on the relevant screen.
+  </Tip>
+</Accordion>
+
+---
+
+## Fidelity
+
+<Accordion title="Do I need a separate Fidelity contract to use the integration?">
+  You need an existing relationship with Fidelity Investments as a plan sponsor — the platform connects to your existing Fidelity plan, it does not establish a new one. Specifically, your organization must have an active 401(k) plan administered by Fidelity and access to **Fidelity Plan Sponsor Webstation (PSW)**.
+
+  To enable API-based integration, your Fidelity relationship manager must provision API credentials for your plan. This is a standard Fidelity enablement step and does not require a separate contract amendment in most cases. Contact your Fidelity relationship manager and reference **"Plan Sponsor API access for third-party integrations"** when making the request.
+</Accordion>
+
+<Accordion title="How are mid-year plan changes handled?">
+  Mid-year plan changes — such as changes to contribution limits, vesting schedules, employer match formulas, or eligibility rules — must be updated in two places: in Fidelity's system (by your Fidelity relationship manager) and in the platform's Fidelity connector configuration under **Integrations → Fidelity → Plan Rules**.
+
+  The platform does not automatically detect plan amendments from Fidelity's system. When a plan change takes effect, update the platform configuration on the same effective date to ensure that validation rules, contribution caps, and eligibility calculations reflect the new plan terms. Failing to update the platform configuration will cause records to fail validation against the old rules after the amendment date.
+
+  <Warning>
+    Plan document amendments have legal effective dates. Applying updated rules in the platform before the legal effective date — or after a delay — can cause incorrect contribution submissions. Coordinate the configuration update timing with your plan administrator and legal counsel.
+  </Warning>
+</Accordion>
+
+<Accordion title="Can I perform a full data re-sync with Fidelity?">
+  Yes, but with important caveats. A full re-sync submits all participant records — including contributions, enrollment status, and demographic data — to Fidelity's API as if they were new. Fidelity's system is designed to handle re-submissions via upsert logic, so existing records are updated rather than duplicated when the participant's SSN is matched.
+
+  Before initiating a full re-sync, take the following precautions:
+
+  1. **Confirm you are in Sandbox mode** if you are testing — a full re-sync in Production will affect live plan records.
+  2. **Schedule the re-sync during off-hours** — full re-syncs can take several hours for large plans and will consume Fidelity API quota.
+  3. **Notify your Fidelity relationship manager** — Fidelity's operations team monitors for unusually large bulk submissions, and advance notice prevents holds being placed on your API access.
+
+  To trigger a full re-sync, navigate to **Integrations → Fidelity → Sync Jobs → Run Full Sync**.
+</Accordion>
+
+---
+
+## Security
+
+<Accordion title="Is my data encrypted in transit and at rest?">
+  Yes. All data transmitted between the platform and external systems is encrypted in transit using **TLS 1.2 or TLS 1.3** — older protocol versions are not accepted. Data at rest, including sync logs, cached records, and stored credentials, is encrypted using **AES-256**.
+
+  Credentials (API tokens, OAuth secrets, passwords) are stored in an isolated secrets vault separate from application data, encrypted with envelope encryption and a hardware-backed key management service (KMS). Credentials are never written to sync logs or included in diagnostic bundles — log output automatically masks credential fields.
+</Accordion>
+
+<Accordion title="How do I rotate API credentials without breaking active integrations?">
+  The platform supports **zero-downtime credential rotation** for all connectors. Follow this sequence to rotate credentials safely:
+
+  <Steps>
+    <Step title="Generate the New Credential in the External System">
+      Create the new API token or client secret in the connected system (e.g., Atlassian, Workday ISU, Fidelity PSW) without deleting the old one yet. Both credentials are valid simultaneously during the transition window.
+    </Step>
+    <Step title="Update the Credential in the Platform">
+      Navigate to **Integrations → [Integration] → Credentials** and enter the new credential value. Click **Save** — the platform will begin using the new credential on the next sync cycle.
+    </Step>
+    <Step title="Verify the New Credential is Working">
+      Trigger a manual sync or use **Test Connection** to confirm the new credential authenticates successfully.
+    </Step>
+    <Step title="Revoke the Old Credential">
+      Only after confirming the new credential is working, revoke or delete the old token in the external system. This prevents a window where no valid credential exists.
+    </Step>
+  </Steps>
+</Accordion>
+
+<Accordion title="Can I restrict platform access by IP address?">
+  Yes. IP allowlisting is available on **Professional** and **Enterprise** plans. You can configure IP restrictions at two levels:
+
+  - **Admin Console access**: Restrict which IP addresses or CIDR ranges can log in to the Admin Console under **Settings → Security → IP Allowlist**.
+  - **Inbound webhook receiver**: Restrict which source IPs are accepted on the platform's webhook endpoints under **Integrations → [Integration] → Webhooks → Source IP Restrictions**.
+
+  For outbound connections (the platform calling external APIs), the platform originates from a fixed set of IP addresses listed in **Settings → Security → Platform Egress IPs**. Provide these addresses to external system administrators who need to allowlist the platform in their own firewalls.
+</Accordion>
+
+<Accordion title="What happens to my data if I cancel my subscription?">
+  Upon cancellation, your account enters a **30-day data retention window**. During this period, the Admin Console remains accessible in read-only mode so you can export sync logs, configuration data, and audit trails. All active sync jobs are paused immediately on cancellation.
+
+  At the end of the 30-day window, all data associated with your account — including sync logs, cached records, stored credentials, field mappings, and configuration — is permanently deleted from the platform's systems in accordance with the data deletion procedures described in the Data Processing Agreement (DPA).
+
+  If you need to retain data for compliance or audit purposes, use the **Account → Export All Data** option to download a full archive before the retention window closes. The export includes sync logs, audit trails, and integration configuration in JSON and CSV formats.
+
+  <Info>
+    Cancellation does not affect data in the systems you connected — records written to Workday, Jira, or Fidelity during active use remain in those systems and are governed by your agreements with those providers.
+  </Info>
+</Accordion>
+
+---
+
+## Billing & Support
+
+<Accordion title="How do I contact support?">
+  Support is available through the following channels, depending on your plan:
+
+  | Channel | Starter | Professional | Enterprise |
+  |---|---|---|---|
+  | Documentation & Community Forum | ✅ | ✅ | ✅ |
+  | Email Support | ✅ | ✅ | ✅ |
+  | Live Chat (Admin Console) | ❌ | ✅ | ✅ |
+  | Phone / Video Call | ❌ | ❌ | ✅ |
+  | Dedicated Customer Success Manager | ❌ | ❌ | ✅ |
+
+  To open a ticket from within the platform, navigate to **Help → Contact Support** in the Admin Console. Include your **Sync Job ID**, **error code**, and a description of the steps to reproduce the issue. For urgent production issues, Enterprise customers should use the **Priority Support** hotline number provided in their onboarding documentation.
+</Accordion>
+
+<Accordion title="What SLAs are available?">
+  Service Level Agreements vary by plan tier and issue severity:
+
+  | Severity | Description | Professional SLA | Enterprise SLA |
+  |---|---|---|---|
+  | **P1 – Critical** | Production integration fully down; data not flowing | 4-hour response | 1-hour response |
+  | **P2 – High** | Major functionality impaired; workaround available | 8-hour response | 2-hour response |
+  | **P3 – Medium** | Partial feature degradation; business impact is limited | 2 business days | 4-hour response |
+  | **P4 – Low** | General questions, documentation requests, feature requests | 3 business days | 1 business day |
+
+  SLA timers begin when a ticket is submitted with sufficient diagnostic information (sync job ID, error code, and description). Tickets missing required information are placed in a **Needs More Info** state and the SLA clock does not start until the information is provided.
+
+  Enterprise SLAs are governed by the terms in your signed Master Service Agreement (MSA). Contact your Customer Success Manager to discuss custom SLA terms for mission-critical integrations.
+</Accordion>

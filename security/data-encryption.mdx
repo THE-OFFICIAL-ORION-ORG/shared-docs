@@ -1,0 +1,135 @@
+---
+title: "Data Encryption: At-Rest and In-Transit Security Controls"
+sidebarTitle: "Encryption"
+description: "Learn how the platform protects your integration data with AES-256 at rest, TLS 1.2+ in transit, a secrets vault, and optional bring-your-own-key (BYOK)."
+---
+
+Every piece of data the platform stores or transmits — whether it is a Workday employee record, a Jira issue payload, or a Fidelity account credential — is protected by encryption at every stage of its lifecycle. Encryption is not optional or configurable for individual integrations; it is enforced uniformly across all tenants, all connectors, and all environments. This page documents the specific encryption standards in use, how the platform manages encryption keys, and the steps you can take to rotate keys or adopt bring-your-own-key (BYOK) for additional control.
+
+## Encryption at Rest
+
+All integration data, configuration records, sync state, and stored credentials are encrypted at rest using **AES-256** (Advanced Encryption Standard with a 256-bit key). This applies to every storage tier the platform operates, including primary databases, backup snapshots, and log archives.
+
+- **Algorithm:** AES-256-GCM (Galois/Counter Mode), which provides both confidentiality and integrity verification
+- **Scope:** Integration payloads, sync history, user configuration, connector metadata, and all secrets stored in the vault
+- **Backups:** Backup snapshots are encrypted with the same key hierarchy as live data; a compromised backup file cannot be read without the corresponding key material
+
+<Info>
+  Encryption at rest is applied automatically to all tenant data. There is no configuration step required on your side to enable it, and it cannot be disabled.
+</Info>
+
+## Encryption in Transit
+
+All data moving between your systems and the platform, and between the platform and third-party connectors (Workday, Jira, Fidelity, etc.), is encrypted in transit using TLS.
+
+- **Minimum version enforced:** TLS 1.2
+- **Preferred version:** TLS 1.3 (negotiated automatically when both sides support it)
+- **Cipher suites:** Only suites providing forward secrecy (ECDHE key exchange) are permitted
+- **Certificate validation:** The platform validates server certificates on all outbound connector calls; self-signed or expired certificates cause the connection to fail rather than proceed insecurely
+
+<Note>
+  TLS 1.0 and TLS 1.1 are not supported and cannot be re-enabled. If a third-party system you are connecting to requires TLS 1.0 or 1.1, the connector will refuse to establish a session. Contact support to discuss migration options for legacy endpoints.
+</Note>
+
+### Enforced TLS for Incoming Webhooks
+
+If you configure the platform to receive inbound webhook events from an external system, the platform's webhook receiver endpoint requires TLS 1.2 or higher from the sending system. HTTP-only (unencrypted) webhook delivery is rejected at the network edge.
+
+## Key Management
+
+### Platform-Managed Keys (Default)
+
+By default, the platform manages the full encryption key hierarchy on your behalf. Keys are generated, stored, and rotated inside a dedicated key management service (KMS) that is isolated from the application tier. Key material never leaves the KMS in plaintext form.
+
+Key rotation for platform-managed keys occurs automatically on a **90-day cycle**. You do not need to take any action to benefit from periodic key rotation.
+
+### Bring Your Own Key (BYOK)
+
+Enterprise plan customers can provide their own master encryption key stored in a supported external KMS. When BYOK is enabled, the platform's KMS wraps all data encryption keys (DEKs) using your master key (KEK) instead of the platform's root key. This means revoking your key in your KMS immediately renders all encrypted platform data unreadable — giving you a hard cryptographic kill switch.
+
+**Supported BYOK providers:**
+
+| Provider | Service |
+|---|---|
+| AWS | AWS Key Management Service (KMS) |
+| Google Cloud | Cloud Key Management Service |
+| Microsoft Azure | Azure Key Vault |
+| HashiCorp | Vault Transit Secrets Engine |
+
+#### How to Enable BYOK
+
+<Steps>
+  <Step title="Generate or import your master key">
+    In your chosen KMS provider, create a symmetric encryption key (AES-256). Note the key ARN, resource ID, or URL — you will paste this into the Admin Console.
+  </Step>
+  <Step title="Grant the platform access">
+    Create an IAM policy or key access policy in your KMS that grants the platform's service principal permission to use the key for `Encrypt` and `Decrypt` operations. The exact principal identifier is shown in the Admin Console under **Settings → Security → BYOK**.
+  </Step>
+  <Step title="Register the key in the Admin Console">
+    Navigate to **Settings → Security → Encryption → Bring Your Own Key**. Paste your key identifier and select your KMS provider. The platform will test the key by performing a test encryption round-trip before saving.
+  </Step>
+  <Step title="Trigger re-encryption">
+    After the key is registered, click **Re-encrypt Existing Data**. The platform queues a background job to re-wrap all existing DEKs under your new master key. This process does not interrupt running integrations and typically completes within 24 hours for standard tenants.
+  </Step>
+</Steps>
+
+<Warning>
+  If you revoke or delete your BYOK master key in your KMS, the platform will immediately lose the ability to decrypt any data encrypted under that key. This action is irreversible and will render all your integration data, credentials, and configuration inaccessible. Always disable BYOK in the Admin Console before revoking a key.
+</Warning>
+
+## How to Rotate Encryption Keys
+
+You can manually trigger a key rotation at any time from the Admin Console, regardless of whether you use platform-managed keys or BYOK.
+
+<Steps>
+  <Step title="Open Encryption Settings">
+    Log in to the Admin Console. Navigate to **Settings → Security → Encryption**.
+  </Step>
+  <Step title="Initiate rotation">
+    Click **Rotate Keys Now**. For platform-managed keys, the platform generates a new DEK and re-wraps it under a freshly generated KEK. For BYOK, confirm the current key ARN is correct before proceeding.
+  </Step>
+  <Step title="Monitor rotation status">
+    The Admin Console displays a progress indicator under **Key Rotation History**. You will receive an email notification when rotation completes. In-flight integration syncs are not interrupted; they complete under the previous key and subsequent syncs use the new key.
+  </Step>
+  <Step title="Verify completion">
+    Once rotation is marked **Complete**, the previous key version is archived (not deleted) for a 30-day overlap period to ensure no residual reads fail. After 30 days, the old key version is permanently destroyed.
+  </Step>
+</Steps>
+
+## Credential Storage and the Secrets Vault
+
+All connector credentials — including API keys, OAuth 2.0 access and refresh tokens, service account passwords, and SFTP private keys — are stored in a dedicated secrets vault that is separate from the primary application database. The vault enforces its own access control layer on top of the platform's RBAC system.
+
+**Key properties of the secrets vault:**
+
+- All secrets are encrypted with AES-256 before being written to the vault
+- Secret values are **never written to application logs**, error messages, or event payloads
+- Secret values are **never returned in API responses** — the API returns a masked representation of the credential, not the plaintext value
+- Access to vault contents requires both a valid application session and an internal service-to-service token; neither alone is sufficient
+- The vault maintains a separate audit trail of every read and write operation
+
+### Masked Credential API Response
+
+When you retrieve a connector configuration via the API, the credential fields are masked. You can verify that a credential exists and when it was last updated, but you cannot retrieve the plaintext value through any API endpoint.
+
+```json
+{
+  "connector_id": "conn_workday_prod_01",
+  "connector_type": "workday",
+  "display_name": "Workday Production",
+  "created_at": "2024-03-15T10:22:00Z",
+  "updated_at": "2024-11-01T08:45:00Z",
+  "credentials": {
+    "client_id": "wday_client_********************",
+    "client_secret": "••••••••••••••••••••••••••••••••",
+    "refresh_token": "••••••••••••••••••••••••••••••••",
+    "token_last_rotated": "2024-11-01T08:45:00Z",
+    "token_expires_at": "2025-02-01T08:45:00Z"
+  },
+  "credential_status": "valid"
+}
+```
+
+<Tip>
+  If you need to verify that a credential was saved correctly after an update, check the `updated_at` timestamp and `credential_status` field. A status of `valid` confirms the platform successfully authenticated with the connector using the stored credential after the last save operation.
+</Tip>

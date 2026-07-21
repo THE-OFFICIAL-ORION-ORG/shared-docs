@@ -1,0 +1,78 @@
+---
+title: "Jira Integration: Project and Issue Sync Overview"
+sidebarTitle: "Overview"
+description: "Sync Jira Cloud and Data Center projects, issues, and workflow states bidirectionally with built-in security controls and custom field support."
+---
+
+The Jira integration connects your platform account to Jira Cloud or Jira Data Center, enabling bidirectional synchronization of projects, issues, comments, attachments, and custom fields. When you create or update an issue on either side of the integration, the platform propagates those changes in real time, keeping your engineering and operations teams aligned without manual data entry. The integration applies your organization's security policies and field-level access controls to every synced object, so sensitive issue data never leaves your compliance boundary unguarded.
+
+## Supported Object Types
+
+The integration syncs the following Jira object types bidirectionally between the platform and your Jira instance:
+
+| Object | Supported Types | Sync Direction |
+|---|---|---|
+| **Projects** | Classic and Next-gen (team-managed) | Bidirectional |
+| **Issues** | Epics, Stories, Tasks, Bugs, Sub-tasks | Bidirectional |
+| **Comments** | All issue comments | Bidirectional |
+| **Attachments** | Files attached to issues | Inbound (Jira → Platform) by default |
+| **Custom Fields** | Text, number, date, dropdown, multi-select | Bidirectional (requires field mapping) |
+
+## Sync Directions
+
+All core issue data flows bidirectionally. Changes made in the platform — such as status transitions, field updates, or new comments — are written back to Jira automatically. Changes made directly in Jira are ingested by the platform via webhook events, with a polling fallback every five minutes for environments where webhooks are unavailable.
+
+Attachment sync is inbound-only by default. You can enable outbound attachment sync in the connector configuration, but be aware that large attachments may affect sync latency.
+
+## Supported Jira Editions
+
+<Tabs>
+  <Tab title="Jira Cloud">
+    Jira Cloud is the fully hosted Atlassian offering at `*.atlassian.net`. The platform authenticates to Jira Cloud using an **API token** tied to an Atlassian account. You generate the token from your Atlassian account settings, and the platform stores it encrypted at rest.
+
+    - **Authentication:** API token + account email
+    - **Webhook support:** Full, via Atlassian Connect webhooks
+    - **API version:** Jira Cloud REST API v3
+    - **Real-time sync latency:** Under 30 seconds for webhook-enabled projects
+  </Tab>
+  <Tab title="Jira Data Center">
+    Jira Data Center is the self-managed deployment option, typically hosted on your own infrastructure or a private cloud. The platform authenticates using a **Personal Access Token (PAT)** generated inside Jira itself — no Atlassian account credentials are required.
+
+    - **Authentication:** Personal Access Token (PAT)
+    - **Webhook support:** Supported on Data Center 8.14 and later; polling fallback available for older versions
+    - **API version:** Jira Data Center REST API v2
+    - **Network requirement:** The platform must be able to reach your Data Center instance over HTTPS; configure your firewall to allow inbound connections from the platform's published IP ranges
+
+    <Note>
+      Jira Data Center instances behind a VPN or private network require the platform's outbound IP allowlist to be configured on your firewall. Contact your network administrator before starting the setup.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Prerequisites
+
+Before you begin setup, confirm you have the following:
+
+- **Jira Cloud:** An Atlassian API token generated from [id.atlassian.com](https://id.atlassian.com) and the email address associated with your Atlassian account.
+- **Jira Data Center:** A Personal Access Token created in your Jira instance under **Profile → Personal Access Tokens**.
+- **Project Admin permissions** on every Jira project you intend to sync. Browse permissions are insufficient — the integration writes back to Jira and requires full project administration rights.
+- **Platform Admin Console access** with the Integrations configuration role assigned to your platform user.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card
+    title="Set Up the Jira Connector"
+    icon="plug"
+    href="/integrations/jira/setup"
+  >
+    Follow the step-by-step guide to connect Jira Cloud or Data Center to the platform and configure your sync settings.
+  </Card>
+  <Card
+    title="Configure Workflow Sync"
+    icon="arrow-right-arrow-left"
+    href="/integrations/jira/workflows"
+  >
+    Map Jira issue statuses to platform workflow states and automate bidirectional status transitions.
+  </Card>
+</CardGroup>

@@ -1,0 +1,235 @@
+---
+title: "Fidelity Data Sync: Enrollment and Contributions Flow"
+sidebarTitle: "Data Sync"
+description: "Learn how enrollment elections and 401(k) contribution data flows between your platform and Fidelity, including sync triggers, error handling, and reconciliation."
+---
+
+Once the Fidelity connector is active, your platform continuously manages the flow of benefits and contribution data between your HR system and Fidelity's plan administration infrastructure. Sync operations are designed to be idempotent — running the same sync multiple times produces the same result without creating duplicate records on Fidelity's side. Understanding how and when data moves, what each sync direction carries, and how to respond to errors ensures that your employees' benefit elections are always accurately reflected in Fidelity's system in time for payroll processing.
+
+## How Enrollment Data Flows
+
+The platform treats enrollment data as event-driven: rather than batching all participants on a fixed schedule alone, the sync layer also reacts to specific enrollment lifecycle events as they occur. When a triggering event is detected, the platform constructs a payload containing the affected participant's elections and contribution amounts, authenticates to Fidelity's API using the stored OAuth credentials, and transmits the data in real time.
+
+The following enrollment events automatically trigger an outbound sync:
+
+- **New Hire Enrollment** — When a new employee completes their benefits enrollment during onboarding
+- **Life Event** — When a qualifying life event (marriage, birth, adoption, loss of coverage) is recorded and elections are updated
+- **Open Enrollment Window** — When the annual open enrollment period closes and finalized elections are locked
+
+After each outbound sync, Fidelity returns a confirmation payload that the platform ingests to update participant status records and flag any discrepancies for review.
+
+## Sync Triggers
+
+The integration supports three sync trigger modes that can be used independently or in combination:
+
+<Tabs>
+  <Tab title="Scheduled">
+    The platform initiates a full or incremental sync on the cron schedule defined in your connector configuration. The default schedule (`0 6 * * 1-5`) runs at 6:00 AM UTC on weekdays, capturing any enrollment or contribution changes since the previous run.
+
+    **Best for:** Routine contribution updates, payroll deduction synchronization, and daily participant status refreshes.
+
+    **Configure in:** Admin Console → Integrations → Fidelity → Sync Schedule
+  </Tab>
+  <Tab title="Manual">
+    An administrator or authorized API caller triggers a sync on demand. Manual syncs process all pending changes immediately, regardless of the scheduled window.
+
+    **Best for:** Ad hoc corrections, post-life-event confirmations, and pre-payroll data validation.
+
+    **Trigger via:** Admin Console → Integrations → Fidelity → **Run Sync Now**, or via the [Trigger Sync API](#triggering-a-manual-sync).
+  </Tab>
+  <Tab title="Event-Driven">
+    The platform listens for enrollment event webhooks emitted by your HR system. When an event fires (e.g., `enrollment.submitted`, `life_event.approved`), the platform immediately constructs and transmits the relevant participant payload to Fidelity without waiting for the next scheduled window.
+
+    **Best for:** Real-time election processing during open enrollment periods and immediate life event handling.
+
+    **Configure in:** Admin Console → Integrations → Fidelity → Event Triggers → **Enable Webhook Listener**
+  </Tab>
+</Tabs>
+
+## Data Objects by Sync Direction
+
+The following tables detail exactly which objects flow in each direction during a sync operation.
+
+### Outbound: Platform → Fidelity
+
+| Data Object | Description | Trigger |
+|---|---|---|
+| **Participant Records** | Employee demographics, eligibility status, and plan assignment | New hire, eligibility change, scheduled |
+| **Enrollment Elections** | Selected benefit plans, coverage tiers, and effective dates | Enrollment event, open enrollment close |
+| **Contribution Changes** | Updated 401(k) contribution rates (pre-tax, Roth, catch-up) | Employee election change, life event |
+| **Payroll Deduction Amounts** | Calculated per-period deduction figures for each enrolled benefit | Scheduled, pre-payroll run |
+
+### Inbound: Fidelity → Platform
+
+| Data Object | Description | Frequency |
+|---|---|---|
+| **Enrollment Confirmations** | Fidelity's acknowledgment that elections were received and processed | After each outbound sync |
+| **Plan Participant Status** | Current enrollment status for each participant per plan | Daily scheduled pull |
+| **Contribution Limits** | IRS annual contribution limits and Fidelity-applied plan caps | Weekly scheduled pull |
+| **Fund Performance Data** | Investment fund return metrics for display in employee dashboards | Weekly scheduled pull |
+
+<Info>
+Inbound fund performance data is informational only and is not used in any enrollment or contribution calculations. It populates the employee-facing benefits dashboard within your platform.
+</Info>
+
+## Reconciliation
+
+Reconciliation compares your platform's enrollment and contribution records against Fidelity's records for a given plan year, identifying and surfacing any mismatches that require manual review.
+
+### Running a Reconciliation Report
+
+<Steps>
+  <Step title="Navigate to the Reconciliation Tool">
+    In the Admin Console, go to **Integrations → Fidelity → Reconciliation**. Select the plan year and the date range you want to reconcile.
+  </Step>
+  <Step title="Choose Reconciliation Scope">
+    Select one or more data objects to include:
+    - Enrollment Elections
+    - Contribution Elections
+    - Payroll Deduction Amounts
+    - Participant Status
+
+    For a full audit, select all objects.
+  </Step>
+  <Step title="Run the Report">
+    Click **Generate Report**. The platform queries both your local records and Fidelity's API to produce a side-by-side comparison. Report generation typically takes 1–3 minutes depending on participant volume.
+  </Step>
+  <Step title="Review and Resolve Mismatches">
+    The report flags three types of discrepancies:
+
+    - **Missing on Fidelity** — A record exists in your platform but was not found in Fidelity's system. Re-transmit the affected participant's data using the **Resync Participant** action.
+    - **Missing on Platform** — Fidelity holds a record not present in your platform. Review whether it was created outside the integration and import it manually if appropriate.
+    - **Value Mismatch** — A record exists in both systems but with differing field values (e.g., contribution rate). Investigate the source of truth and update accordingly before re-syncing.
+  </Step>
+</Steps>
+
+<Tip>
+Run a full reconciliation report at least two weeks before your open enrollment window closes. This gives your benefits team sufficient time to resolve mismatches before elections are locked and transmitted to Fidelity for the new plan year.
+</Tip>
+
+## Error Handling
+
+When a sync operation fails — either partially or entirely — the platform logs a structured error record with a code, affected participant ID, and a human-readable message. Administrators receive an alert at the configured email address, and failed records are queued for retry according to the connector's retry policy.
+
+### Common Error Codes
+
+<Accordion title="INVALID_PLAN">
+  **Cause:** The plan code included in the sync payload does not match any plan associated with your `employer_plan_id` in Fidelity's system.
+
+  **Resolution:** Navigate to Admin Console → Integrations → Fidelity → Plan Selection and verify that the plan codes you have selected match Fidelity's records exactly. Re-run the plan catalog query to refresh available plans, then re-sync.
+</Accordion>
+
+<Accordion title="PARTICIPANT_NOT_FOUND">
+  **Cause:** Fidelity cannot locate a participant record matching the transmitted employee identifier (typically SSN or Fidelity-assigned participant ID).
+
+  **Resolution:** Confirm that the participant has been added to your Fidelity employer plan. New hires may require manual enrollment in Fidelity's system before the platform can push election data. Contact your Fidelity relationship manager if the participant should already exist.
+</Accordion>
+
+<Accordion title="CONTRIBUTION_LIMIT_EXCEEDED">
+  **Cause:** The contribution amount transmitted exceeds the IRS annual limit or the plan-specific cap configured by Fidelity.
+
+  **Resolution:** Review the participant's year-to-date contributions and adjust their election to fall within the applicable limit. The platform surfaces current IRS limits in the inbound **Contribution Limits** data object. After correcting the election, re-trigger the sync for the affected participant.
+</Accordion>
+
+<Accordion title="AUTH_TOKEN_EXPIRED">
+  **Cause:** The OAuth access token used during the sync request expired before the request completed. This can occur during large sync batches.
+
+  **Resolution:** The platform automatically refreshes tokens during sync operations. If this error persists, verify that your `client_id` and `client_secret` are current and have not been rotated without updating the connector configuration. Manually re-enter the credentials in Admin Console → Integrations → Fidelity → Credentials.
+</Accordion>
+
+<Accordion title="RATE_LIMIT_EXCEEDED">
+  **Cause:** The platform sent too many requests to Fidelity's API within a short window, triggering Fidelity's rate limiter.
+
+  **Resolution:** The platform applies automatic exponential backoff on retry. No immediate action is required — the sync will resume automatically. To prevent recurrence during large enrollment windows, consider scheduling large batch syncs during off-peak hours (e.g., overnight rather than during business hours).
+</Accordion>
+
+## Triggering a Manual Sync
+
+You can trigger an on-demand sync for all participants or for a specific participant using the platform's Sync API.
+
+### Trigger a Full Sync
+
+```http
+POST /api/v1/integrations/fidelity/sync
+Authorization: Bearer YOUR_API_TOKEN
+Content-Type: application/json
+```
+
+```json
+{
+  "scope": "full",
+  "dry_run": false
+}
+```
+
+**Response:**
+
+```json
+{
+  "sync_id": "sync_01HXYZ9ABC123DEF456GHI",
+  "status": "queued",
+  "scope": "full",
+  "estimated_participants": 842,
+  "queued_at": "2024-11-15T06:00:00Z"
+}
+```
+
+### Trigger a Sync for a Specific Participant
+
+```http
+POST /api/v1/integrations/fidelity/sync
+Authorization: Bearer YOUR_API_TOKEN
+Content-Type: application/json
+```
+
+```json
+{
+  "scope": "participant",
+  "participant_id": "EMP-00004821",
+  "dry_run": false
+}
+```
+
+**Response:**
+
+```json
+{
+  "sync_id": "sync_01HXYZ9ABC789DEF012JKL",
+  "status": "processing",
+  "scope": "participant",
+  "participant_id": "EMP-00004821",
+  "queued_at": "2024-11-15T09:14:32Z"
+}
+```
+
+### Check Sync Status
+
+```http
+GET /api/v1/integrations/fidelity/sync/sync_01HXYZ9ABC123DEF456GHI
+Authorization: Bearer YOUR_API_TOKEN
+```
+
+**Response:**
+
+```json
+{
+  "sync_id": "sync_01HXYZ9ABC123DEF456GHI",
+  "status": "completed",
+  "started_at": "2024-11-15T06:00:04Z",
+  "completed_at": "2024-11-15T06:03:47Z",
+  "summary": {
+    "participants_processed": 842,
+    "records_transmitted": 3368,
+    "confirmations_received": 3368,
+    "errors": 0
+  }
+}
+```
+
+### Dry-Run Sync
+
+Set `"dry_run": true` in any sync request to simulate the sync without transmitting data to Fidelity. The platform validates all participant records, checks for potential errors, and returns a preview report — no data leaves your system.
+
+<Tip>
+Always run a dry-run sync at least 48 hours before your open enrollment window closes. A dry run surfaces validation errors — such as missing participant records or contribution limit violations — while you still have time to resolve them before the live transmission deadline.
+</Tip>

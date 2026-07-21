@@ -1,0 +1,54 @@
+---
+title: "Workday Integration: HCM and Payroll Data Sync Guide"
+sidebarTitle: "Overview"
+description: "Sync HCM and payroll data bidirectionally between your platform and Workday, including Workers, Organizations, Compensation Plans, and more."
+---
+
+The Workday integration connects your platform to Workday's Human Capital Management (HCM) and payroll systems, enabling real-time and scheduled bidirectional data synchronization. Once configured, the integration automatically keeps employee records, organizational hierarchies, compensation plans, payroll inputs, and absence data consistent across both systems — eliminating manual data entry, reducing reconciliation errors, and ensuring your workforce data remains accurate and audit-ready at all times.
+
+## Supported Data Objects
+
+The Workday integration supports synchronization for the following data objects:
+
+| Data Object | Description |
+|---|---|
+| **Workers** | Employee and contingent worker profiles, including personal data, job details, and employment status |
+| **Organizations** | Supervisory, cost center, and company hierarchies from Workday's org structure |
+| **Compensation Plans** | Salary grades, pay ranges, bonus plans, and equity compensation records |
+| **Payroll Inputs** | Earnings, deductions, and one-time payment data submitted to Workday Payroll |
+| **Absence Records** | Time-off requests, balances, and accrual data tied to Workday Absence Management |
+
+## Sync Direction
+
+The Workday integration supports **bidirectional sync** between your platform and Workday. You can configure each data object independently to flow in one or both directions:
+
+| Direction | Description |
+|---|---|
+| **Platform → Workday** | Push records created or updated on the platform into Workday |
+| **Workday → Platform** | Pull records from Workday and reflect changes on the platform |
+| **Bidirectional** | Keep both systems in sync with conflict resolution rules applied on write |
+
+## Prerequisites
+
+Before you begin the setup process, ensure you have the following ready:
+
+- **Workday Tenant URL** — the base URL for your Workday environment (e.g., `https://wd3.myworkday.com/yourcompany`)
+- **Integration System User (ISU) credentials** — a dedicated Workday account created specifically for API-based integrations, separate from named user accounts
+- **API client registration** — a registered API client in the platform Admin Console with the appropriate OAuth scopes granted
+
+<Note>
+  Your Workday tenant URL and ISU credentials are required to complete the connector setup. Work with your Workday system administrator if you do not have these available.
+</Note>
+
+## Next Steps
+
+Use the cards below to move from overview to a fully configured integration.
+
+<CardGroup cols={2}>
+  <Card title="Setup" icon="plug" href="/integrations/workday/setup">
+    Create your ISU, register an API client, enter your credentials, and configure your first sync in six guided steps.
+  </Card>
+  <Card title="Field Mapping" icon="arrow-right-arrow-left" href="/integrations/workday/field-mapping">
+    Define how platform fields map to Workday data fields and set up custom transformation expressions.
+  </Card>
+</CardGroup>

@@ -1,0 +1,68 @@
+---
+title: "Fidelity Integration: Benefits and 401(k) Data Sync"
+sidebarTitle: "Overview"
+description: "Connect your platform to Fidelity's benefits administration system to sync employee enrollment, 401(k) contributions, and financial plan data securely."
+---
+
+The Fidelity integration bridges your platform and Fidelity's benefits administration system, giving your HR and payroll teams a single source of truth for employee benefits data. Once connected, the platform automatically pushes enrollment elections, contribution changes, and payroll deduction amounts to Fidelity, while pulling back confirmation records and eligibility updates to keep your system in sync. All data exchanged operates under ERISA and IRS Section 401(k) regulatory requirements, ensuring your organization meets its fiduciary and compliance obligations without manual intervention.
+
+## What This Integration Does
+
+The Fidelity integration handles the full lifecycle of employee benefits administration by synchronizing structured financial and enrollment data between your platform and Fidelity's plan management system. Sync runs on a configurable schedule or fires automatically when enrollment events occur — such as a new hire onboarding, a qualifying life event, or the opening of an annual enrollment window. Inbound confirmation data from Fidelity flows back to your platform to validate that elections were received and processed correctly.
+
+## Supported Data Objects
+
+The following data objects are managed through this integration:
+
+| Object | Description |
+|---|---|
+| **Benefit Plans** | Plan definitions including plan type, coverage tiers, and employer contribution rules |
+| **Enrollment Records** | Employee benefit elections tied to a specific plan year and enrollment event |
+| **Contribution Elections** | Employee-elected 401(k) contribution rates, including pre-tax, Roth, and catch-up amounts |
+| **Payroll Deductions** | Calculated deduction amounts per pay period transmitted to Fidelity for processing |
+| **Plan Participants** | Employee demographic and eligibility records required for plan administration |
+
+## Sync Direction
+
+The integration is **primarily outbound**, with your platform acting as the system of record for enrollment decisions and contribution elections. Fidelity receives this data and returns confirmation and status signals.
+
+| Direction | Data Flow |
+|---|---|
+| **Outbound** (Platform → Fidelity) | Participant records, enrollment elections, contribution changes, payroll deduction amounts |
+| **Inbound** (Fidelity → Platform) | Enrollment confirmations, plan participant status, contribution limits, fund performance data |
+
+## Prerequisites
+
+Before configuring the integration, ensure you have the following in place:
+
+- **Fidelity Employer Plan ID** — Your unique plan identifier, obtainable from your Fidelity relationship manager
+- **Fidelity API Credentials** — A Client ID and Client Secret issued through Fidelity's developer portal or provided by your relationship manager
+- **Data Sharing Agreement** — A signed data sharing agreement with Fidelity authorizing automated data exchange for your employer plan
+- **IP Whitelist Approval** — The platform's outbound IP ranges must be approved by Fidelity before API calls will succeed
+
+<Note>
+Fidelity requires all employers to sign a data sharing agreement before production data exchange can begin. Contact your Fidelity relationship manager to initiate this process if you have not already done so.
+</Note>
+
+## Compliance Considerations
+
+All data transmitted through this integration is subject to ERISA (Employee Retirement Income Security Act) and IRS Section 401(k) requirements. Your organization is responsible for ensuring that:
+
+- Contribution elections reflect participant-authorized amounts
+- Enrollment records are retained in accordance with ERISA record-keeping rules (generally a minimum of six years)
+- Access to Fidelity credentials and plan data is restricted to authorized personnel
+
+<Warning>
+Do not store Fidelity API credentials in version control, shared documents, or unencrypted configuration files. Use your platform's secret management vault to store the Client ID and Client Secret securely.
+</Warning>
+
+## Get Started
+
+<CardGroup cols={2}>
+  <Card title="Setup" icon="gear" href="/integrations/fidelity/setup">
+    Configure your Fidelity credentials, select benefit plans, and run your first eligibility validation.
+  </Card>
+  <Card title="Data Sync" icon="arrow-right-arrow-left" href="/integrations/fidelity/data-sync">
+    Understand how enrollment and contribution data flows, handle errors, and run reconciliation reports.
+  </Card>
+</CardGroup>

@@ -1,0 +1,160 @@
+---
+title: "Workday Field Mapping: Configure Data Transformations"
+sidebarTitle: "Field Mapping"
+description: "Map platform fields to Workday data fields, define custom transformation expressions, and control how unmapped fields are handled during sync."
+---
+
+Field mapping defines the relationship between data fields on the platform and their corresponding fields in Workday. When a sync runs, the integration engine reads each record, applies the field mapping rules you configure, transforms values as needed, and writes the result to the target system. Getting your field mappings right before enabling production sync is the single most important step for data quality — incorrect mappings can silently corrupt records in both systems.
+
+## Default Worker Record Mappings
+
+The Workday integration ships with a set of default mappings for Worker records. These mappings are applied automatically unless you override them in the Admin Console.
+
+| Platform Field | Workday Field | Data Type | Notes |
+|---|---|---|---|
+| `employee_id` | `Worker_ID` | String | Immutable primary key — do not remap |
+| `first_name` | `Legal_Name_First_Name` | String | Legal name, not preferred name |
+| `last_name` | `Legal_Name_Last_Name` | String | Legal name, not preferred name |
+| `email` | `Email_Address` | String | Primary work email address |
+| `department` | `Organization_Name` | String | Mapped to the supervisory org name |
+| `job_title` | `Business_Title` | String | Displayed title, distinct from Job Profile |
+| `hire_date` | `Hire_Date` | Date (ISO 8601) | Format: `YYYY-MM-DD` |
+| `employment_status` | `Employee_Status` | Enum | See status value mapping below |
+
+<Info>
+  The `employee_id` ↔ `Worker_ID` mapping is the record's unique identifier and is used to match records across both systems during upsert operations. This mapping is locked and cannot be modified through the Admin Console.
+</Info>
+
+### Employment Status Value Mapping
+
+The platform's `employment_status` field uses a normalized enum that maps to Workday's `Employee_Status` values as follows:
+
+| Platform Value | Workday Value |
+|---|---|
+| `active` | `Active` |
+| `inactive` | `Inactive` |
+| `on_leave` | `Leave of Absence` |
+| `terminated` | `Terminated` |
+
+## Customizing Field Mappings
+
+You can add, edit, or remove field mappings for any supported data object directly in the Admin Console. Changes take effect on the next sync run.
+
+<Steps>
+  <Step title="Open the Field Mapping Editor">
+    Navigate to **Admin Console → Integrations → Workday → Field Mapping**. You will see a table listing all current mappings for the selected data object. Use the **Object** dropdown at the top of the page to switch between Workers, Organizations, Compensation Plans, Payroll Inputs, and Absence Records.
+  </Step>
+
+  <Step title="Add or Edit a Mapping">
+    To add a new mapping, click **Add Mapping** and complete the following fields:
+
+    - **Platform Field** — select from the dropdown of available platform schema fields, or type a custom dot-notation path (e.g., `address.city`)
+    - **Workday Field** — enter the exact Workday XML element name as it appears in the Workday Web Services schema (e.g., `Primary_Work_Address_City`)
+    - **Transformation** — optionally enter a transformation expression (see [Custom Transformations](#custom-transformations) below)
+    - **Direction** — choose whether this mapping applies on inbound sync (Workday → Platform), outbound sync (Platform → Workday), or both
+
+    To edit an existing mapping, click the pencil icon on the relevant row.
+  </Step>
+
+  <Step title="Save and Validate">
+    Click **Save Mappings**. The platform automatically validates the mapping configuration — it checks that all referenced platform fields exist in the schema and that Workday field names conform to expected naming conventions. Any validation errors are listed inline with the affected rows highlighted.
+  </Step>
+
+  <Step title="Preview the Mapping on a Sample Record">
+    Before running a full sync, use the **Preview** button to apply the updated mappings to a real record from Workday (read-only). The preview shows the raw input value, the transformation result, and the final platform field value side by side. This is the fastest way to catch formatting issues or mismatched field types before they affect production data.
+  </Step>
+</Steps>
+
+## Custom Transformations
+
+Each field mapping can include an optional transformation expression. Transformations are written in the platform's expression language, which supports string operations, date formatting, conditional logic, and arithmetic.
+
+<Tabs>
+  <Tab title="String Concatenation">
+    Combine multiple source fields into a single target field. This is commonly used when a platform stores full name as a single field but Workday splits it into first and last.
+
+    ```js
+    // Platform: full_name → Workday: constructed from first + last
+    // Expression applied on outbound sync (Platform → Workday)
+    concat(fields.first_name, " ", fields.last_name)
+    ```
+
+    You can also add static strings:
+
+    ```js
+    // Prefix employee IDs with a company code before writing to Workday
+    concat("ACME-", fields.employee_id)
+    ```
+  </Tab>
+
+  <Tab title="Date Formatting">
+    Workday expects dates in **ISO 8601** format (`YYYY-MM-DD`). Use the `format_date` function to normalize dates arriving from the platform in other formats.
+
+    ```js
+    // Convert US-format date (MM/DD/YYYY) to ISO 8601
+    format_date(fields.hire_date, "MM/DD/YYYY", "YYYY-MM-DD")
+    ```
+
+    For datetime fields, strip the time component if Workday only accepts a date:
+
+    ```js
+    // Truncate an ISO 8601 datetime to a date-only value
+    format_date(fields.start_datetime, "YYYY-MM-DDTHH:mm:ssZ", "YYYY-MM-DD")
+    ```
+  </Tab>
+
+  <Tab title="Conditional Logic">
+    Use `if` expressions to handle conditional transformations, such as mapping one system's enum values to another's.
+
+    ```js
+    // Map platform employment_type to Workday Worker_Type
+    if(fields.employment_type == "full_time", "Regular",
+      if(fields.employment_type == "contractor", "Contingent Worker", "Unknown"))
+    ```
+
+    You can also use conditional logic to provide fallback values when a source field is empty:
+
+    ```js
+    // Use preferred_name if set, otherwise fall back to first_name
+    if(is_empty(fields.preferred_name), fields.first_name, fields.preferred_name)
+    ```
+  </Tab>
+
+  <Tab title="String Normalization">
+    Normalize case or strip whitespace to ensure consistent values in Workday.
+
+    ```js
+    // Uppercase a department code before writing to Workday
+    uppercase(trim(fields.department_code))
+    ```
+
+    Extract a substring — for example, taking only the first two characters of a locale code:
+
+    ```js
+    // Map "en-US" locale to "EN" for Workday's Country_ISO_Code field
+    substring(fields.locale, 0, 2) |> uppercase()
+    ```
+  </Tab>
+</Tabs>
+
+## Handling Unmapped Fields
+
+When the sync engine encounters a field in the source record that has no mapping configured, it applies one of two behaviors depending on your connector's **Unmapped Field Policy**:
+
+<Accordion title="Skip (default)">
+  The unmapped field is silently ignored. The rest of the record is processed and written normally. This is the default behavior and is appropriate when you intentionally exclude certain fields from sync.
+
+  **When to use:** You want full control over which fields are synced and are comfortable that unrecognized fields will be dropped without notification.
+</Accordion>
+
+<Accordion title="Error">
+  The sync engine raises a validation error for the entire record and does not write it to the target system. The error is logged in **Admin Console → Integrations → Workday → Sync Logs** with the affected record ID and field name.
+
+  **When to use:** You require strict schema conformance and want to be notified any time a source record contains fields not accounted for in your mapping configuration. Recommended for payroll and compliance-sensitive data objects.
+</Accordion>
+
+You can set the Unmapped Field Policy per data object under **Admin Console → Integrations → Workday → Sync Settings → Advanced**.
+
+<Tip>
+  Always use the **Preview** feature in the Field Mapping Editor to test your mappings against live sample records before enabling production sync. Catching a misformatted date or an incorrect enum value during preview costs nothing — catching it after a full sync run may require a manual data correction in both systems.
+</Tip>

@@ -1,0 +1,172 @@
+---
+title: "Set Up the Jira Connector for Cloud and Data Center"
+sidebarTitle: "Setup"
+description: "Connect Jira Cloud or Data Center to the platform in minutes by generating credentials, configuring the connector, and selecting projects to sync."
+---
+
+The Jira connector setup takes roughly ten minutes for Jira Cloud and slightly longer for Data Center environments that require network configuration. The steps below walk you through generating the right credentials for your Jira edition, entering them in the platform Admin Console, and validating that the connection is live. Follow the tab that matches your Jira deployment — Cloud and Data Center use different authentication methods, but the platform configuration fields are otherwise identical.
+
+<Note>
+  You must have **Project Admin permissions** on every Jira project you want to sync, as well as the **Integrations** configuration role in the platform Admin Console. Without both, the connection test will succeed but project discovery will return an empty list.
+</Note>
+
+## Setup Instructions
+
+<Tabs>
+  <Tab title="Jira Cloud">
+    <Steps>
+      <Step title="Generate a Jira API Token">
+        1. Sign in to [id.atlassian.com](https://id.atlassian.com) with the Atlassian account the platform will use for sync.
+        2. Navigate to **Security → API tokens → Create API token**.
+        3. Enter a descriptive label such as `Platform Integration` and click **Create**.
+        4. Copy the token value immediately — Atlassian will not display it again after you close the dialog.
+
+        <Tip>
+          Create a dedicated service account in Atlassian for the integration rather than using a personal account. This prevents the token from being invalidated if an employee's account is deactivated.
+        </Tip>
+      </Step>
+
+      <Step title="Note Your Base URL and Email">
+        Your Jira Cloud base URL is the root of your Atlassian site, for example `https://your-org.atlassian.net`. Do not include a trailing slash or a path segment such as `/jira`.
+
+        Also note the **email address** associated with the Atlassian account you used to generate the token. The platform sends this alongside the token in every API request for Basic authentication.
+      </Step>
+
+      <Step title="Navigate to the Jira Integration in the Admin Console">
+        1. Open the platform **Admin Console**.
+        2. In the left sidebar, select **Integrations**.
+        3. Locate the **Jira** tile and click **Configure**.
+
+        If you do not see the Jira tile, your organization's platform plan may not include the Jira integration. Contact your account manager to confirm entitlement.
+      </Step>
+
+      <Step title="Enter Your Jira Cloud Credentials">
+        Fill in the connector configuration form with the values you collected:
+
+        - **Base URL** — your Jira Cloud URL (e.g., `https://your-org.atlassian.net`)
+        - **Email** — the Atlassian account email
+        - **API Token** — the token you generated in Step 1
+
+        Leave the **Personal Access Token** field empty; that field applies to Data Center only.
+      </Step>
+
+      <Step title="Select Projects to Sync">
+        After you save your credentials, the platform fetches all projects your account can access. Use the **Projects** multi-select to choose which projects to include in the sync. Leave the field empty to sync all accessible projects automatically, including any new projects created in the future.
+      </Step>
+
+      <Step title="Test the Connection and Enable the Integration">
+        Click **Test Connection**. The platform performs a live API call to verify credentials and project access. A green checkmark confirms success. If the test fails, re-check your base URL for trailing slashes and confirm the token has not expired.
+
+        Once the test passes, toggle **Enable Integration** to activate bidirectional sync. The platform will begin an initial full sync of your selected projects within five minutes.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Jira Data Center">
+    <Steps>
+      <Step title="Generate a Personal Access Token in Jira">
+        1. Sign in to your Jira Data Center instance with the service account the platform will use.
+        2. Click your **profile avatar** in the top-right corner and select **Profile**.
+        3. In the left sidebar, click **Personal Access Tokens → Create token**.
+        4. Enter a name such as `Platform Integration`, set an expiry if required by your security policy, and click **Create**.
+        5. Copy the token value — it is only shown once.
+
+        <Tip>
+          Set a calendar reminder before the token expiry date. An expired PAT will cause sync to fail silently until the token is rotated in the platform Admin Console.
+        </Tip>
+      </Step>
+
+      <Step title="Note Your Data Center Base URL">
+        Your base URL is the root of your Jira Data Center instance, for example `https://jira.your-company.com`. Confirm that this URL is reachable from the platform's outbound IP ranges — see the [network requirements](/integrations/jira/overview#supported-jira-editions) section in the Overview.
+      </Step>
+
+      <Step title="Navigate to the Jira Integration in the Admin Console">
+        1. Open the platform **Admin Console**.
+        2. In the left sidebar, select **Integrations**.
+        3. Locate the **Jira** tile and click **Configure**.
+      </Step>
+
+      <Step title="Enter Your Data Center Credentials">
+        Fill in the connector configuration form:
+
+        - **Base URL** — your Data Center instance URL (e.g., `https://jira.your-company.com`)
+        - **Personal Access Token** — the PAT you generated in Step 1
+
+        Leave the **Email** and **API Token** fields empty; those fields apply to Cloud only.
+      </Step>
+
+      <Step title="Select Projects to Sync">
+        After saving credentials, the platform queries your Data Center instance for accessible projects. Select the projects to include, or leave the field empty to sync all projects.
+      </Step>
+
+      <Step title="Test the Connection and Enable the Integration">
+        Click **Test Connection** to validate the PAT and network reachability. If the test fails with a connection timeout, verify that your firewall allows HTTPS traffic from the platform's published IP ranges. Once the test passes, toggle **Enable Integration** to start syncing.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Configuration Fields Reference
+
+The following fields are available in the Jira connector configuration form and in the API payload.
+
+<ParamField body="base_url" type="string" required>
+  The root URL of your Jira instance. For Jira Cloud, use `https://your-org.atlassian.net`. For Data Center, use your self-hosted domain. Do not include a trailing slash.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  The email address associated with the Atlassian account used to generate the API token. **Required for Jira Cloud only.** Leave empty for Data Center.
+</ParamField>
+
+<ParamField body="api_token" type="string" required>
+  For Jira Cloud, the API token generated from [id.atlassian.com](https://id.atlassian.com). For Jira Data Center, the Personal Access Token generated inside Jira. This value is encrypted at rest and never returned in API responses after it is saved.
+</ParamField>
+
+<ParamField body="projects" type="array">
+  An array of Jira project keys (e.g., `["PLAT", "OPS", "SEC"]`) that limits sync to the specified projects. When omitted or set to an empty array, all projects accessible to the authenticated account are synced, including projects created in the future.
+</ParamField>
+
+<ParamField body="sync_comments" type="boolean">
+  Whether to sync issue comments bidirectionally. Defaults to `true`. Set to `false` if you want to sync only issue metadata and fields without pulling comment threads into the platform.
+</ParamField>
+
+<ParamField body="sync_attachments" type="boolean">
+  Whether to sync file attachments from Jira issues into the platform. Defaults to `false`. Enabling this setting may increase sync latency for projects with large or numerous attachments.
+</ParamField>
+
+## Example Connector Configuration Payload
+
+Use the following JSON structure when configuring the Jira connector via the platform API. Submit this payload as the request body to `POST /api/v1/integrations/jira/configure`.
+
+```json
+{
+  "integration": "jira",
+  "config": {
+    "base_url": "https://your-org.atlassian.net",
+    "email": "service-account@your-org.com",
+    "api_token": "YOUR_API_TOKEN_OR_PAT",
+    "projects": ["PLAT", "OPS"],
+    "sync_comments": true,
+    "sync_attachments": false
+  }
+}
+```
+
+For Jira Data Center, omit the `email` field and supply only the PAT in `api_token`:
+
+```json
+{
+  "integration": "jira",
+  "config": {
+    "base_url": "https://jira.your-company.com",
+    "api_token": "YOUR_PERSONAL_ACCESS_TOKEN",
+    "projects": [],
+    "sync_comments": true,
+    "sync_attachments": false
+  }
+}
+```
+
+<Warning>
+  Never commit your API token or PAT to source control. Use your secrets manager or the platform's encrypted credential store — accessed via the Admin Console — to manage these values securely.
+</Warning>

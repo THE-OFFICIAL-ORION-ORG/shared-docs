@@ -1,0 +1,154 @@
+---
+title: "Set Up the Fidelity Benefits Connector Step by Step"
+sidebarTitle: "Setup"
+description: "Step-by-step instructions to configure the Fidelity connector, enter your credentials, select benefit plans, and validate your first eligibility sync."
+---
+
+Setting up the Fidelity connector involves coordinating between your Fidelity relationship manager, your network team, and your platform's Admin Console. The process takes approximately 30–60 minutes for initial configuration, after which your first eligibility validation confirms that the platform can communicate with Fidelity's API and that your plan data is correctly mapped. Complete each step in order — skipping ahead before credentials and IP whitelisting are in place will result in authentication failures during validation.
+
+<Note>
+Production data exchange requires a signed data sharing agreement with Fidelity. Ensure this agreement is in place with your Fidelity relationship manager before proceeding beyond Step 1.
+</Note>
+
+## Setup Steps
+
+<Steps>
+  <Step title="Obtain Fidelity Employer Plan Credentials">
+    Contact your Fidelity relationship manager to request your employer plan credentials. You will need three pieces of information:
+
+    - **Employer Plan ID** — A unique alphanumeric identifier for your employer-sponsored plan (e.g., `FID-EMP-00012345`)
+    - **Client ID** — The OAuth 2.0 client identifier for your API application
+    - **Client Secret** — The corresponding OAuth 2.0 client secret
+
+    If you do not yet have API credentials, your relationship manager can initiate the provisioning request through Fidelity's employer portal. Credential issuance typically takes 3–5 business days.
+  </Step>
+
+  <Step title="Whitelist the Platform's IP Ranges with Fidelity">
+    Fidelity requires that all inbound API connections originate from known, approved IP addresses. Provide the following platform IP ranges to your Fidelity relationship manager or submit them through Fidelity's employer self-service portal:
+
+    ```
+    203.0.113.0/24
+    198.51.100.0/25
+    192.0.2.16/28
+    192.0.2.32/28
+    ```
+
+    <Note>
+    The IP ranges above are placeholders. Replace them with the actual outbound IP ranges provided by your platform administrator before submitting to Fidelity. Reach out to your platform support team if you are unsure which IPs to use.
+    </Note>
+
+    Allow up to 24 hours for Fidelity's network team to activate the whitelist entries before proceeding.
+  </Step>
+
+  <Step title="Navigate to the Fidelity Integration in the Admin Console">
+    In your platform's Admin Console, navigate to **Integrations → Fidelity**. If the Fidelity connector is not listed, ensure your account has the **Integrations Administrator** role assigned.
+
+    Click **Configure** to open the Fidelity connector settings panel.
+  </Step>
+
+  <Step title="Enter Your Fidelity Credentials">
+    In the connector settings panel, enter the credentials you obtained in Step 1:
+
+    - **Employer Plan ID** — Paste your Fidelity employer plan identifier
+    - **Client ID** — Paste the OAuth client ID provided by Fidelity
+    - **Client Secret** — Paste the OAuth client secret; this value will be masked after saving
+
+    Click **Save Credentials**. The platform encrypts and stores these values in the secret management vault. They are never stored in plaintext.
+
+    <Warning>
+    Fidelity credentials must be rotated every 90 days per Fidelity's security policy. Set a calendar reminder to return to this panel and update the Client Secret before expiry. Expired credentials will cause all scheduled syncs to fail until updated.
+    </Warning>
+  </Step>
+
+  <Step title="Select Benefit Plans to Sync">
+    After saving credentials, the platform queries Fidelity's plan catalog and displays all benefit plans associated with your Employer Plan ID. Select the plans you want to include in the sync:
+
+    - Check the box next to each plan you want to activate
+    - Use the **Plan Code** column to cross-reference with your HR system's plan codes
+    - You can enable or disable individual plans at any time without re-entering credentials
+
+    If no plans appear, verify that your IP ranges have been whitelisted and that the Employer Plan ID is correct.
+  </Step>
+
+  <Step title="Configure the Sync Schedule and Eligibility Validation">
+    Set the sync schedule using a cron expression in the **Sync Schedule** field. The default schedule runs at 6:00 AM on weekdays:
+
+    ```
+    0 6 * * 1-5
+    ```
+
+    Toggle **Eligibility Validation** to **On** (recommended). When enabled, the platform validates each participant's eligibility against Fidelity's records before transmitting enrollment or contribution data, preventing rejected transactions.
+
+    You can also configure:
+    - **Retry Attempts** — Number of times to retry a failed sync before alerting (default: 3)
+    - **Alert Email** — Address to notify on sync failure
+  </Step>
+
+  <Step title="Run the Initial Eligibility Validation and Confirm Test Data Exchange">
+    Click **Run Eligibility Validation** to perform the first live check against Fidelity's API. The platform transmits a sample participant record to Fidelity and confirms receipt.
+
+    The validation report shows:
+    - Total participants checked
+    - Eligible and ineligible participant counts
+    - Any mismatches between your platform's records and Fidelity's enrollment data
+
+    Review the report and resolve any mismatches before enabling the full sync. Once you are satisfied, click **Activate Integration** to enable scheduled syncs.
+  </Step>
+</Steps>
+
+## Configuration Fields
+
+The following fields are available in the Fidelity connector configuration. You can also supply these values programmatically via the platform's connector API.
+
+<ParamField path="employer_plan_id" type="string" required>
+  Your Fidelity employer plan identifier. Obtain this from your Fidelity relationship manager. Format: alphanumeric string (e.g., `FID-EMP-00012345`).
+</ParamField>
+
+<ParamField path="client_id" type="string" required>
+  The OAuth 2.0 client ID issued by Fidelity for your API integration. Used to obtain bearer tokens for all outbound API requests.
+</ParamField>
+
+<ParamField path="client_secret" type="string" required>
+  The OAuth 2.0 client secret paired with your `client_id`. This value is write-only after saving — you cannot retrieve it through the UI or API. Rotate every 90 days per Fidelity security policy.
+</ParamField>
+
+<ParamField path="plan_codes" type="array">
+  An optional array of specific Fidelity plan codes to include in the sync. If omitted, all plans associated with the `employer_plan_id` are synced. Example: `["401K-TRAD", "401K-ROTH", "HSA-BASIC"]`.
+</ParamField>
+
+<ParamField path="sync_schedule" type="string">
+  A cron expression defining how frequently the platform initiates a sync. Defaults to `0 6 * * 1-5` (weekdays at 6:00 AM). The platform evaluates this schedule in UTC.
+</ParamField>
+
+<ParamField path="eligibility_validation" type="boolean">
+  When `true`, the platform validates each participant's eligibility against Fidelity's records before transmitting data. Defaults to `true`. Disabling this may result in rejected transactions for ineligible participants.
+</ParamField>
+
+## Connector Configuration Example
+
+Use the following JSON structure when configuring the Fidelity connector via the platform's connector API:
+
+```json
+{
+  "connector": "fidelity",
+  "version": "2",
+  "config": {
+    "employer_plan_id": "FID-EMP-00012345",
+    "client_id": "YOUR_CLIENT_ID",
+    "client_secret": "YOUR_CLIENT_SECRET",
+    "plan_codes": ["401K-TRAD", "401K-ROTH", "HSA-BASIC"],
+    "sync_schedule": "0 6 * * 1-5",
+    "eligibility_validation": true,
+    "retry_attempts": 3,
+    "alert_email": "benefits-ops@yourcompany.com"
+  }
+}
+```
+
+<Tip>
+Store your `client_secret` in the platform's secret vault and reference it using a secret reference token (e.g., `"client_secret": "{{ secrets.fidelity_client_secret }}"`) instead of embedding the plaintext value in configuration files or deployment pipelines.
+</Tip>
+
+## Next Steps
+
+With your connector configured and your eligibility validation complete, you are ready to manage ongoing data sync behavior. See the [Data Sync guide](/integrations/fidelity/data-sync) to learn how enrollment and contribution data flows, how to handle sync errors, and how to run reconciliation reports.

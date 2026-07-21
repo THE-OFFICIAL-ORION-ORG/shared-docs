@@ -1,0 +1,245 @@
+---
+title: "Audit Logs: Track Actions and Export for Compliance"
+sidebarTitle: "Audit Logs"
+description: "Learn what the audit log captures, how long entries are retained, how to export logs via API, and how to stream events to Splunk, Datadog, or CloudWatch."
+---
+
+The audit log is the authoritative, tamper-evident record of everything that happens on your platform tenant. Every user action, integration event, configuration change, and authentication event is written to the audit log automatically — you do not need to configure it, and it cannot be disabled. The audit log is your primary tool for investigating security incidents, satisfying compliance audits, and maintaining operational accountability across your team. This page explains what the log captures, how to access and export it, and how to stream it to an external SIEM for real-time monitoring.
+
+## What the Audit Log Captures
+
+The audit log records events across four categories. Every event, regardless of whether it succeeded or failed, generates a log entry.
+
+<CardGroup cols={2}>
+  <Card title="User Actions" icon="user">
+    Login attempts, logouts, MFA enrollment, password changes, role changes, and any Admin Console action taken by a human user.
+  </Card>
+  <Card title="Integration Events" icon="arrows-rotate">
+    Integration syncs (manual and scheduled), sync completions, sync failures, connector test runs, and manual data refresh requests.
+  </Card>
+  <Card title="Configuration Changes" icon="gear">
+    Integration creation, editing, and deletion; connector credential updates; IP allowlist changes; MFA policy changes; encryption key rotations; BYOK configuration changes.
+  </Card>
+  <Card title="Authentication Events" icon="key">
+    API token creation, rotation, and revocation; OAuth authorization grants and revocations; service account logins; failed authentication attempts.
+  </Card>
+</CardGroup>
+
+## Audit Log Retention
+
+| Plan | Default Retention | Maximum Retention |
+|---|---|---|
+| Standard | 1 year | 1 year |
+| Professional | 1 year | 3 years |
+| Enterprise | 1 year | 7 years |
+
+To extend your retention period beyond the default, navigate to **Settings → Security → Audit Log Retention** and select the desired retention window from the dropdown. Retention changes apply prospectively — existing log entries are not deleted when you shorten the retention window (they age out on their original schedule).
+
+<Info>
+  Audit log entries are immutable. Once written, an entry cannot be modified or deleted by any user, including Admins. This immutability is enforced at the storage layer, not just at the application layer, which means it holds even if your Admin credentials are compromised.
+</Info>
+
+## Accessing Audit Logs in the Admin Console
+
+<Steps>
+  <Step title="Navigate to Audit Logs">
+    Log in to the Admin Console. Click **Audit Logs** in the left navigation. This section is accessible to users with the `Admin` or `Auditor` role.
+  </Step>
+  <Step title="Apply filters">
+    Use the filter bar at the top of the log view to narrow results by:
+    - **Date range:** Select a start and end date/time (UTC)
+    - **Actor:** Enter a user email or service account name
+    - **Event type:** Choose from a dropdown of event categories (User Action, Integration Event, Configuration Change, Authentication Event)
+    - **Resource:** Enter a specific integration ID, connector ID, or user ID
+    - **Result:** Filter by `success` or `failure`
+  </Step>
+  <Step title="Inspect individual entries">
+    Click any log entry row to expand the full event detail panel, which displays all fields including the complete `actor`, `resource`, and `result` values, the originating IP address, and the full event payload.
+  </Step>
+  <Step title="Export results">
+    After applying your filters, click **Export** to download the current filtered result set as a CSV or JSON file. Exports are capped at 100,000 entries per request. For larger exports, use the API with pagination (see below).
+  </Step>
+</Steps>
+
+## Exporting Audit Logs via API
+
+The Audit Logs API gives you programmatic access to log entries for ingestion into data pipelines, compliance tools, or automated reporting systems.
+
+### Endpoint
+
+```
+GET /v1/audit-logs
+```
+
+**Authentication:** Bearer token with `Admin` or `Auditor` role required.
+
+### Query Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `start_time` | ISO 8601 datetime | Filter entries at or after this timestamp (UTC). Example: `2024-11-01T00:00:00Z` |
+| `end_time` | ISO 8601 datetime | Filter entries before this timestamp (UTC). Example: `2024-11-30T23:59:59Z` |
+| `actor` | string | Filter by actor email or service account ID |
+| `event_type` | string | Filter by event category: `user_action`, `integration_event`, `configuration_change`, `authentication_event` |
+| `action` | string | Filter by specific action name, e.g., `integration.sync.completed` |
+| `resource_id` | string | Filter by the ID of the affected resource |
+| `result` | string | `success` or `failure` |
+| `limit` | integer | Number of entries per page (max: 500, default: 100) |
+| `cursor` | string | Pagination cursor returned in the previous response |
+
+### Example Request
+
+```bash
+curl -X GET "https://api.platform.example.com/v1/audit-logs" \
+  --header "Authorization: Bearer $API_TOKEN" \
+  --header "Accept: application/json" \
+  --get \
+  --data-urlencode "start_time=2024-11-01T00:00:00Z" \
+  --data-urlencode "end_time=2024-11-30T23:59:59Z" \
+  --data-urlencode "event_type=configuration_change" \
+  --data-urlencode "result=failure" \
+  --data-urlencode "limit=50"
+```
+
+### Paginated Response
+
+```json
+{
+  "data": [
+    {
+      "event_id": "evt_01HPQR3ST4UV5WX6YZ7AB8CD9E",
+      "timestamp": "2024-11-15T14:32:07.841Z",
+      "actor": {
+        "id": "usr_01HP123456789",
+        "email": "jane.smith@example.com",
+        "type": "user"
+      },
+      "action": "connector.credentials.updated",
+      "resource": {
+        "id": "conn_workday_prod_01",
+        "type": "connector",
+        "display_name": "Workday Production"
+      },
+      "result": "failure",
+      "result_detail": "Invalid client secret — authentication with Workday rejected",
+      "ip_address": "203.0.113.45",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      "session_id": "sess_01HPQR3SESSIONID"
+    }
+  ],
+  "pagination": {
+    "total": 312,
+    "limit": 50,
+    "has_more": true,
+    "next_cursor": "eyJvZmZzZXQiOjUwLCJ0aW1lc3RhbXAiOiIyMDI0LTExLTE1VDE0OjMyOjA3WiJ9"
+  }
+}
+```
+
+To retrieve the next page, include the `next_cursor` value as the `cursor` query parameter in your next request. Continue until `has_more` is `false`.
+
+## Audit Log Entry Structure
+
+Each audit log entry contains a consistent set of fields regardless of event type.
+
+| Field | Type | Description |
+|---|---|---|
+| `event_id` | string | Globally unique, immutable identifier for this event (ULID format) |
+| `timestamp` | ISO 8601 datetime | The exact UTC time the event was recorded |
+| `actor` | object | The identity that performed the action: `id`, `email` or `name`, and `type` (`user` or `service_account`) |
+| `action` | string | Dot-notation event name, e.g., `integration.sync.started`, `user.role.changed` |
+| `resource` | object | The entity affected: `id`, `type`, and `display_name` |
+| `result` | string | `success` or `failure` |
+| `result_detail` | string | Human-readable description of the outcome, including failure reasons |
+| `ip_address` | string | The originating IP address of the request |
+| `user_agent` | string | The HTTP User-Agent string, present for browser-based actions |
+| `session_id` | string | The session identifier, useful for correlating multiple events from a single login session |
+
+### Full Entry Example
+
+```json
+{
+  "event_id": "evt_01HPQR3ST4UV5WX6YZ7AB8CD9E",
+  "timestamp": "2024-11-15T14:32:07.841Z",
+  "actor": {
+    "id": "usr_01HP123456789",
+    "email": "jane.smith@example.com",
+    "type": "user"
+  },
+  "action": "user.role.changed",
+  "resource": {
+    "id": "usr_01HP987654321",
+    "type": "user",
+    "display_name": "tom.jones@example.com"
+  },
+  "result": "success",
+  "result_detail": "Role changed from 'Viewer' to 'Integration Manager'",
+  "ip_address": "203.0.113.45",
+  "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+  "session_id": "sess_01HPQR3SESSIONID"
+}
+```
+
+## Streaming Audit Logs to a SIEM
+
+For real-time security monitoring, you can configure the platform to stream audit log events to an external SIEM as they are written. The platform supports three SIEM destinations.
+
+<Tabs>
+  <Tab title="Splunk">
+    The platform streams events to a Splunk HTTP Event Collector (HEC) endpoint.
+
+    **Prerequisites:** A Splunk instance with HEC enabled and an HEC token with write access to your target index.
+
+    **Configuration steps:**
+
+    1. In the Admin Console, navigate to **Settings → Security → SIEM Streaming**.
+    2. Click **Add Destination** and select **Splunk**.
+    3. Enter your HEC endpoint URL (e.g., `https://splunk.example.com:8088/services/collector/event`).
+    4. Paste your HEC token.
+    5. Enter the target Splunk index name.
+    6. Click **Test Connection**. The platform sends a test event and confirms receipt.
+    7. Click **Save**. Streaming begins immediately.
+
+    Events are delivered in Splunk JSON format with the `sourcetype` set to `platform:audit`.
+  </Tab>
+  <Tab title="Datadog">
+    The platform streams events to the Datadog Logs API.
+
+    **Prerequisites:** A Datadog account and an API key with `logs_write` permission.
+
+    **Configuration steps:**
+
+    1. In the Admin Console, navigate to **Settings → Security → SIEM Streaming**.
+    2. Click **Add Destination** and select **Datadog**.
+    3. Select your Datadog site region (US1, US3, US5, EU1, AP1).
+    4. Paste your Datadog API key.
+    5. Optionally add custom tags (e.g., `env:production`, `tenant:acme`) that will be appended to every log entry.
+    6. Click **Test Connection**, then **Save**.
+
+    Events appear in Datadog Logs under the source `platform-audit` and are tagged with `service:integration-platform`.
+  </Tab>
+  <Tab title="AWS CloudWatch">
+    The platform streams events to an AWS CloudWatch Logs log group using an IAM role-based integration (no long-lived keys required).
+
+    **Prerequisites:** An AWS account, a CloudWatch log group, and an IAM role the platform can assume with `logs:CreateLogStream` and `logs:PutLogEvents` permissions.
+
+    **Configuration steps:**
+
+    1. In your AWS account, create an IAM role with a trust policy that allows the platform's AWS account (`arn:aws:iam::123456789012:root`) to assume it. Attach a policy granting `logs:CreateLogStream` and `logs:PutLogEvents` on your target log group ARN.
+    2. In the Admin Console, navigate to **Settings → Security → SIEM Streaming**.
+    3. Click **Add Destination** and select **AWS CloudWatch**.
+    4. Enter your log group ARN and the IAM role ARN from step 1.
+    5. Click **Test Connection**. The platform performs a test `AssumeRole` call and writes a test log event.
+    6. Click **Save**.
+
+    Events are written to a log stream named `platform-audit-{YYYY-MM-DD}` within your log group, rotating daily.
+  </Tab>
+</Tabs>
+
+<Note>
+  SIEM streaming delivers events in near-real-time with a typical latency of under 30 seconds from event occurrence to delivery. If the SIEM destination is unavailable, the platform buffers up to 24 hours of events and delivers them in order once the connection is restored. Events are never dropped due to temporary SIEM unavailability.
+</Note>
+
+<Tip>
+  Set up real-time alerts on high-severity audit events to catch security issues before they escalate. High-value events to alert on include: `user.role.changed` (privilege escalation), `security.mfa_policy.disabled` (weakened authentication posture), `connector.credentials.updated` with `result: failure` (potential credential stuffing), `ip_allowlist.updated` (network access changes), and `auth.login.failure` with high frequency from a single IP (brute-force attempts). Most SIEMs let you create correlation rules directly from these event action strings.
+</Tip>

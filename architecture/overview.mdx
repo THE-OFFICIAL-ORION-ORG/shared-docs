@@ -1,0 +1,76 @@
+---
+title: "Architecture Overview: How the Platform Works"
+sidebarTitle: "Architecture"
+description: "Learn how the Integration & Security Platform connects your enterprise systems through a secure middleware layer with built-in compliance and audit controls."
+---
+
+The Integration & Security Platform sits as a managed middleware layer between your internal enterprise systems and external platforms like Workday, Jira, and Fidelity. Rather than building and maintaining point-to-point connections — each with its own authentication scheme, error handling, and monitoring — you configure all integrations in one place. The platform normalizes data formats, enforces security policies, and maintains a complete audit trail on every record that moves through it. You retain full visibility and control without managing the underlying infrastructure.
+
+## Core Components
+
+The platform is composed of four major subsystems that work together to move, secure, and track your data.
+
+| Component | Role |
+|---|---|
+| **Integration Engine** | Orchestrates connector execution, sync jobs, field mappings, and event routing |
+| **Security Layer** | Enforces authentication, authorization, encryption in transit and at rest, and secret management |
+| **Audit & Compliance Module** | Captures an immutable log of every data event, exposes compliance reports, and supports export for SIEM integration |
+| **Admin Console** | Web-based UI for configuring connectors, managing users and roles, reviewing run logs, and generating credentials |
+
+## How Data Flows
+
+At the highest level, data moves in one direction at a time through a defined pipeline.
+
+```plaintext
+Source System
+    │
+    ▼
+Integration Engine
+  ├─ Ingest (connector pulls or receives data)
+  ├─ Validate (schema checks, required-field enforcement)
+  ├─ Transform (field mappings, type coercion, custom rules)
+  └─ Deliver (connector pushes to target, confirms receipt)
+    │
+    ▼
+Target System
+```
+
+Your source and target systems can be any supported combination — for example, Workday as a source and your internal HR database as a target, or Jira as a source feeding a data warehouse. The platform supports bidirectional sync configurations where both systems can act as source and target within separate sync jobs.
+
+## Key Concepts
+
+Understanding these four concepts will help you configure and troubleshoot integrations effectively.
+
+<AccordionGroup>
+  <Accordion title="Connectors">
+    A connector is the configured link between the platform and a specific external system. Each connector stores credentials, base URL, and connection health metadata. You can have multiple connectors to the same system type — for example, two separate Jira connectors pointing to different Jira Cloud instances.
+  </Accordion>
+  <Accordion title="Sync Jobs">
+    A sync job defines what data to move, when to move it, and in which direction. Jobs run either on a schedule (cron-based batch) or in real time (triggered by an inbound webhook event). Each run produces a log entry you can inspect in the Admin Console.
+  </Accordion>
+  <Accordion title="Field Mappings">
+    Field mappings tell the Integration Engine how to translate a field name and data type in the source schema to the corresponding field in the target schema. You configure mappings visually in the Admin Console or declare them in a JSON mapping file uploaded via the API.
+  </Accordion>
+  <Accordion title="Event Webhooks">
+    External systems can push change events to the platform over HTTPS. The platform validates the webhook signature, routes the payload to the correct connector, and triggers the associated sync job immediately — enabling near-real-time data propagation without polling.
+  </Accordion>
+</AccordionGroup>
+
+## Security and Compliance by Default
+
+Every data event is subject to the Security Layer regardless of which connector or sync mode you use. Credentials are stored encrypted at rest using AES-256. All API traffic is encrypted in transit over TLS 1.2 or higher. The Audit & Compliance Module writes an immutable record for every ingest, transform, and deliver operation, giving you a full chain of custody for every piece of data the platform touches.
+
+<Note>
+  Role-based access controls apply to all Admin Console actions and API operations. Users without the required permission scope cannot view, modify, or trigger connectors outside their assigned roles.
+</Note>
+
+## Dive Deeper
+
+<CardGroup cols={2}>
+  <Card title="Data Flow" icon="arrows-spin" href="/architecture/data-flow">
+    Explore sync modes, the transformation pipeline, retry logic, and webhook payload structures in detail.
+  </Card>
+  <Card title="Authentication" icon="key" href="/architecture/authentication">
+    Learn how to generate API keys, configure OAuth 2.0 clients, and pass credentials in API requests.
+  </Card>
+</CardGroup>
