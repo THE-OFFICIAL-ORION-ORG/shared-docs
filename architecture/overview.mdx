@@ -11,7 +11,7 @@ The Integration & Security Platform sits as a managed middleware layer between y
 The platform is composed of four major subsystems that work together to move, secure, and track your data.
 
 | Component | Role |
-|---|---|
+| --- | --- |
 | **Integration Engine** | Orchestrates connector execution, sync jobs, field mappings, and event routing |
 | **Security Layer** | Enforces authentication, authorization, encryption in transit and at rest, and secret management |
 | **Audit & Compliance Module** | Captures an immutable log of every data event, exposes compliance reports, and supports export for SIEM integration |
@@ -21,7 +21,7 @@ The platform is composed of four major subsystems that work together to move, se
 
 At the highest level, data moves in one direction at a time through a defined pipeline.
 
-```plaintext
+```text
 Source System
     │
     ▼
@@ -45,12 +45,15 @@ Understanding these four concepts will help you configure and troubleshoot integ
   <Accordion title="Connectors">
     A connector is the configured link between the platform and a specific external system. Each connector stores credentials, base URL, and connection health metadata. You can have multiple connectors to the same system type — for example, two separate Jira connectors pointing to different Jira Cloud instances.
   </Accordion>
+
   <Accordion title="Sync Jobs">
     A sync job defines what data to move, when to move it, and in which direction. Jobs run either on a schedule (cron-based batch) or in real time (triggered by an inbound webhook event). Each run produces a log entry you can inspect in the Admin Console.
   </Accordion>
+
   <Accordion title="Field Mappings">
     Field mappings tell the Integration Engine how to translate a field name and data type in the source schema to the corresponding field in the target schema. You configure mappings visually in the Admin Console or declare them in a JSON mapping file uploaded via the API.
   </Accordion>
+
   <Accordion title="Event Webhooks">
     External systems can push change events to the platform over HTTPS. The platform validates the webhook signature, routes the payload to the correct connector, and triggers the associated sync job immediately — enabling near-real-time data propagation without polling.
   </Accordion>
@@ -70,6 +73,7 @@ Every data event is subject to the Security Layer regardless of which connector 
   <Card title="Data Flow" icon="arrows-spin" href="/architecture/data-flow">
     Explore sync modes, the transformation pipeline, retry logic, and webhook payload structures in detail.
   </Card>
+
   <Card title="Authentication" icon="key" href="/architecture/authentication">
     Learn how to generate API keys, configure OAuth 2.0 clients, and pass credentials in API requests.
   </Card>
